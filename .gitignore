@@ -66,3 +66,50 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Agent-based files
+*.agent
+.claude/*
+
+# Python bytecode & native extensions
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Python packaging
+dist/
+*.egg-info/
+*.egg
+.eggs/
+wheels/
+*.whl
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python environment variables / secrets
+.env
+.env.*
+!.env.example
+
+# Python test, coverage & type-check caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
