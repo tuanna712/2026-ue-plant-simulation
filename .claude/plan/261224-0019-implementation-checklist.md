@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python work in parallel: Task A4.1.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.2.
 
 ## Progress log
 
@@ -30,6 +30,7 @@
 | 2026-12-24 | Task 0 | `git lfs install`; 28 tests pass; groundwork committed on branch `sim-first` |
 | 2026-12-24 | A1.2, A2b | Xcode 26.1.1 pinned. Project created and renamed to `greenhouse-sim/` (no Starter Content option in the 5.9 dialog; none added). Render settings set in `DefaultEngine.ini`. Command-line build of `GreenhouseSimEditor` succeeds. `.gitignore`: keep `greenhouse-sim/Build/`, ignore `Content/Developers/` |
 | 2026-12-24 | A3b | Protocol v2: `hit_lesion_ids`, stages latent/active/controlled, `SCHEMA_VERSION = 2`; 33 tests pass |
+| 2026-12-24 | A4.1 | Profile loader (`profiles` package) with link, oracle, season, data settings; 41 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -42,7 +43,7 @@
   - [x] Task A3 Protocol package
   - [ ] Task A2b Create the Unreal project
   - [x] Task A3b Protocol v2 (spray hits, lesion stages)
-  - [ ] Task A4.1 Profile loader
+  - [x] Task A4.1 Profile loader
   - [ ] Task A4.2 ZeroMQ transport
   - [ ] Task A4.3 Lesion schedule (replay source)
   - [ ] Task A4.4 Oracle policy
@@ -180,11 +181,11 @@
   - `load_profile(name: str, root: Path = EDGE_ROOT) -> Profile` reads `root/config/profiles/<name>.yaml`
   - `bind_endpoint(connect_endpoint: str) -> str`: `"tcp://localhost:5555"` → `"tcp://*:5555"`
 
-- [ ] **Step 1:** Write tests: `test_load_dev_mac` (name `dev_mac`, `link.sim_to_edge_endpoint == "tcp://localhost:5555"`, `oracle.frames_per_day == 20`, `season.days == 30`, `season.seeds == (0, 1, 2, 3, 4)`, `lesion_schedule.is_absolute()`), `test_missing_profile_raises` (`FileNotFoundError` naming the path), `test_missing_key_raises` (profile without `link` → `KeyError` or `ValueError` mentioning `link`), `test_bind_endpoint` (`tcp://localhost:5555` → `tcp://*:5555`, `tcp://host.docker.internal:5556` → `tcp://*:5556`).
-- [ ] **Step 2:** `uv run pytest tests/profiles -q`. Expected: fails with `ModuleNotFoundError: profiles`.
-- [ ] **Step 3:** Implement `loader.py` with `yaml.safe_load`; keys not in the dataclasses (camera, detector, scene) are ignored for now.
-- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass.
-- [ ] **Step 5:** Commit `feat(edge): profile loader`.
+- [x] **Step 1:** Write tests: `test_load_dev_mac` (name `dev_mac`, `link.sim_to_edge_endpoint == "tcp://localhost:5555"`, `oracle.frames_per_day == 20`, `season.days == 30`, `season.seeds == (0, 1, 2, 3, 4)`, `lesion_schedule.is_absolute()`), `test_missing_profile_raises` (`FileNotFoundError` naming the path), `test_missing_key_raises` (profile without `link` → `KeyError` or `ValueError` mentioning `link`), `test_bind_endpoint` (`tcp://localhost:5555` → `tcp://*:5555`, `tcp://host.docker.internal:5556` → `tcp://*:5556`).
+- [x] **Step 2:** `uv run pytest tests/profiles -q`. Expected: fails with `ModuleNotFoundError: profiles`.
+- [x] **Step 3:** Implement `loader.py` with `yaml.safe_load`; keys not in the dataclasses (camera, detector, scene) are ignored for now.
+- [x] **Step 4:** `uv run pytest -q`. Expected: all pass.
+- [x] **Step 5:** Commit `feat(edge): profile loader`.
 
 ### Task A4.2: ZeroMQ transport
 

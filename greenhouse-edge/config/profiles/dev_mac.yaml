@@ -21,7 +21,19 @@ oracle:
   box_jitter_px: 0.0     # std dev of noise added to GT boxes
   dropout: 0.0           # fraction of GT lesions dropped
   spray_duration_s: 0.4
+  spray_standoff_m: 0.15 # nozzle distance in front of the lesion
+  frames_per_day: 20     # oracle moves to the next sim day after this many frames
+  seed: 0
+season:
+  days: 30
+  seeds: [0, 1, 2, 3, 4]
+data:                    # git-ignored, relative to greenhouse-edge/
+  plantseg_dir: data/plantseg
+  lesion_stamps_dir: data/lesion_stamps
+  detector_onnx: models/dfine_n_640.onnx
 scene:
   plants: 5
-lesion_schedule: config/lesion_schedule.json
+lesion_schedule: config/lesion_schedule.json   # fixed replay (--replay)
+disease_settings: config/disease_settings.yaml
+leaf_registry: config/leaf_ids.json
 logs_dir: runs/dev_mac/
