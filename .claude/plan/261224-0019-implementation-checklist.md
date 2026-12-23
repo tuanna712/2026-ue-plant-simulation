@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A5.1.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A5.2.
 
 ## Progress log
 
@@ -37,6 +37,7 @@
 | 2026-12-24 | A4.5 | SQLite run store: 11 tables + day_summary/plant_day views, greedy IoU matching, read-only open; schema.sql ships in the wheel; 90 tests pass |
 | 2026-12-24 | A4.6 | Oracle app + CLI; Ctrl+C and SIGTERM stop cleanly (exit 0, database closed); results for unknown commands ignored by the store; 92 tests pass |
 | 2026-12-24 | A4.7 | Fake sim (synthetic + PNG frames) and 12 end-to-end tests over real sockets, stable over 6 runs; CLI check on ports 5555/5556: 100/100 acked, 2 sprays with hits; 104 tests pass |
+| 2026-12-24 | A5.1 | World model (spray effect, latent, growth, spread, protection, leaf death, daily snapshot); default disease settings + placeholder leaf registry; oracle uses it by default (`--replay`, `--no-spray`); end-to-end tests get a watchdog so a crashed oracle fails fast; 122 tests pass (3 runs) |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -56,7 +57,7 @@
   - [x] Task A4.5 Run store (SQLite)
   - [x] Task A4.6 Oracle edge process
   - [x] Task A4.7 Fake sim and end-to-end test
-  - [ ] Task A5.1 World model
+  - [x] Task A5.1 World model
   - [ ] Task A5.2 Headless season runner
   - [ ] Task A5.3 Evaluator
 - [ ] **Phase B** Simulator, each step tested against the oracle
@@ -330,12 +331,12 @@ Pure logic, no sockets.
 
 **Interfaces:**
 - Consumes: `LesionState`, `LesionStage`, `DayStateMsg` (A3b); `DayStateSource` (A4.3); `RunStore.write_day`, `add_lesions`, `add_leaves` (A4.5).
-- Produces: `DiseaseSettings.load(path: Path) -> DiseaseSettings` (fields `r_s_mm_per_day`, `spread_distance_mm` (d), `latent_days` (L), `r_spray_mm`, `infection_prob_per_day` (P), `spray_efficacy`, `protection_days`, `max_radius_mm`, `leaf_death_severity`, `seeds: list[SeedSpec]`); `LeafRegistry.load(path: Path)` (`leaf_id → plant_id, area_mm2, mm_per_uv, neighbours`).
+- Produces: `DiseaseSettings.load(path: Path) -> DiseaseSettings` (fields `r_s_mm_per_day`, `spread_distance_mm` (d), `latent_days` (L), `r_spray_mm`, `infection_prob_per_day` (P), `spray_efficacy`, `protection_days`, `max_radius_mm`, `initial_radius_mm`, `neighbour_spread_share`, `leaf_death_severity`, `seeds: SeedSpec(per_plant, day)`; **added during implementation:** `initial_radius_mm` and `neighbour_spread_share`, both in the YAML); `LeafRegistry.load(path: Path)` (`leaf_id → plant_id, area_mm2, mm_per_uv, neighbours`).
 - Produces: `WorldModel(settings: DiseaseSettings, leaves: LeafRegistry, seed: int, store: RunStore | None = None)` implementing `DayStateSource`: `first_day()` seeds and returns day 0; `next_day(hits: frozenset[int]) -> DayStateMsg` runs the daily step of sim-first plan 6.3 in its order (spray effect, latent → active, growth, spread, leaf death, write snapshot); `.day -> int`; `.lesions -> dict[int, LesionState]`.
 
-- [ ] **Step 1:** Write tests (small registry, `P=0` unless the test needs spread): `test_same_seed_same_history` (two models, 10 days, identical states), `test_latent_becomes_active_after_L_days`, `test_active_grows_by_r_s`, `test_controlled_does_not_grow_or_spread`, `test_spray_efficacy_one_controls_all_hits`, `test_spray_efficacy_zero_controls_none`, `test_protected_area_blocks_new_infection` (`P=1`, hit at day 0 → no new lesion within `r_spray` for `protection_days`), `test_spread_stays_within_d` (`P=1`: new lesions within `d` of the parent on the same or a neighbouring leaf), `test_area_capped_by_leaf` (leaf diseased area ≤ leaf area; leaf marked dead at `leaf_death_severity`), `test_snapshot_written_each_day` (with a store: `lesion_day` and `leaf_day` rows for every day).
-- [ ] **Step 2:** Run, expect `ModuleNotFoundError: world_model`.
-- [ ] **Step 3:** Write `disease_settings.yaml` with the defaults below and the placeholder `leaf_ids.json`. The header comment says the values are placeholders to be replaced from the build plan / literature before scored runs.
+- [x] **Step 1:** Write tests (small registry, `P=0` unless the test needs spread): `test_same_seed_same_history` (two models, 10 days, identical states), `test_latent_becomes_active_after_L_days`, `test_active_grows_by_r_s`, `test_controlled_does_not_grow_or_spread`, `test_spray_efficacy_one_controls_all_hits`, `test_spray_efficacy_zero_controls_none`, `test_protected_area_blocks_new_infection` (`P=1`, hit at day 0 → no new lesion within `r_spray` for `protection_days`), `test_spread_stays_within_d` (`P=1`: new lesions within `d` of the parent on the same or a neighbouring leaf), `test_area_capped_by_leaf` (leaf diseased area ≤ leaf area; leaf marked dead at `leaf_death_severity`), `test_snapshot_written_each_day` (with a store: `lesion_day` and `leaf_day` rows for every day).
+- [x] **Step 2:** Run, expect `ModuleNotFoundError: world_model`.
+- [x] **Step 3:** Write `disease_settings.yaml` with the defaults below and the placeholder `leaf_ids.json`. The header comment says the values are placeholders to be replaced from the build plan / literature before scored runs.
   ```yaml
   r_s_mm_per_day: 0.5          # r_s: radial growth of an active lesion
   spread_distance_mm: 30       # d: max distance of a new infection from its parent
@@ -346,10 +347,12 @@ Pure logic, no sockets.
   protection_days: 7           # sprayed area protected from new infections
   max_radius_mm: 8
   leaf_death_severity: 0.5
+  initial_radius_mm: 1.0       # radius when a lesion becomes active
+  neighbour_spread_share: 0.3  # share of new infections on a neighbouring leaf
   seeds: {per_plant: 2, day: 0}
   ```
-- [ ] **Step 4:** Implement `settings.py`, `leaves.py`, `model.py` (one `numpy.random.default_rng(seed)`; lesion area = π r², capped by leaf area).
-- [ ] **Step 5:** `uv run pytest -q`. Expected: all pass. Switch `oracle_edge` default source to `WorldModel` (A4.6 note). Commit `feat(world_model): daily disease simulation`.
+- [x] **Step 4:** Implement `settings.py`, `leaves.py`, `model.py` (one `numpy.random.default_rng(seed)`; lesion area = π r², capped by leaf area).
+- [x] **Step 5:** `uv run pytest -q`. Expected: all pass. Switch `oracle_edge` default source to `WorldModel` (A4.6 note): `run(..., source="world"|"replay", spray=True)`, CLI `--replay`, `--no-spray`; policy names `oracle`, `no_spray` (`.../replay` for replays). End-to-end tests `test_world_model_run_records_daily_state`, `test_no_spray_world_run`. Commit `feat(world_model): daily disease simulation`.
 
 ### Task A5.2: Headless season runner
 

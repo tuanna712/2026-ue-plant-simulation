@@ -3,6 +3,7 @@
 import socket
 import sqlite3
 import threading
+import time
 from dataclasses import replace
 
 import pytest
@@ -35,19 +36,49 @@ def profile(tmp_path):
 
 
 class OracleThread(threading.Thread):
-    def __init__(self, profile, max_frames=None):
+    def __init__(self, profile, max_frames=None, source="replay", spray=True):
         super().__init__(daemon=True)
         self.profile, self.max_frames = profile, max_frames
+        self.source, self.spray = source, spray
         self.stop_event = threading.Event()
         self.db_path = None
+        self.error: BaseException | None = None
 
     def run(self):
-        self.db_path = run_oracle(self.profile, max_frames=self.max_frames, stop=self.stop_event)
+        try:
+            self.db_path = run_oracle(
+                self.profile, max_frames=self.max_frames, stop=self.stop_event, source=self.source, spray=self.spray
+            )
+        except BaseException as e:  # reported by sim_against / finish
+            self.error = e
 
     def finish(self):
         self.stop_event.set()
         self.join(timeout=10)
         assert not self.is_alive()
+        if self.error:
+            raise self.error
+
+
+def sim_against(oracles, profile, num_frames, timeout_s=60.0) -> FakeSimResult:
+    """Run the fake sim; stop it early if an oracle thread crashed or time runs out."""
+    stop = threading.Event()
+    result: list[FakeSimResult] = []
+    sim = threading.Thread(target=lambda: result.append(run_fake_sim(profile, num_frames, stop=stop)), daemon=True)
+    sim.start()
+    deadline = time.monotonic() + timeout_s
+    while sim.is_alive() and time.monotonic() < deadline:
+        crashed = [o for o in oracles() if o.error is not None]
+        if crashed:
+            stop.set()
+            sim.join(5)
+            raise crashed[0].error
+        sim.join(0.05)
+    if sim.is_alive():
+        stop.set()
+        sim.join(5)
+        pytest.fail(f"fake sim did not finish {num_frames} frames in {timeout_s} s")
+    return result[0]
 
 
 @pytest.fixture(scope="module")
@@ -63,7 +94,7 @@ def normal_run(tmp_path_factory):
     profile = replace(p, link=link, logs_dir=tmp_path_factory.mktemp("runs"))
     oracle = OracleThread(profile)
     oracle.start()
-    result = run_fake_sim(profile, NUM_FRAMES)
+    result = sim_against(lambda: [oracle], profile, NUM_FRAMES)
     oracle.finish()
     return result, sqlite3.connect(oracle.db_path)
 
@@ -107,19 +138,21 @@ def test_days_advance(normal_run):
 
 
 def test_oracle_restart_recovers(profile):
-    result: list[FakeSimResult] = []
-    sim = threading.Thread(target=lambda: result.append(run_fake_sim(profile, NUM_FRAMES)), daemon=True)
-    sim.start()
-    first = OracleThread(profile, max_frames=30)
-    first.start()
-    first.join(timeout=30)
-    assert not first.is_alive()
-    second = OracleThread(profile)
-    second.start()
-    sim.join(timeout=60)
-    second.finish()
-    assert not sim.is_alive()
-    (res,) = result
+    oracles = []
+
+    def oracle_sequence():
+        first = OracleThread(profile, max_frames=30)
+        oracles.append(first)
+        first.start()
+        first.join(timeout=30)
+        second = OracleThread(profile)
+        oracles.append(second)
+        second.start()
+
+    threading.Thread(target=oracle_sequence, daemon=True).start()
+    res = sim_against(lambda: list(oracles), profile, NUM_FRAMES)
+    for o in oracles:
+        o.finish()
     assert res.acked == list(range(NUM_FRAMES))
     assert res.day_states.count(0) == 2  # the second oracle starts the season again
 
@@ -127,7 +160,8 @@ def test_oracle_restart_recovers(profile):
 def test_unacked_frame_is_resent_after_edge_crash(profile):
     """An edge that dies holding frame 0 without acking: the sim resends it after ack_timeout_s."""
     result: list[FakeSimResult] = []
-    sim = threading.Thread(target=lambda: result.append(run_fake_sim(profile, 5)), daemon=True)
+    stop = threading.Event()
+    sim = threading.Thread(target=lambda: result.append(run_fake_sim(profile, 5, stop=stop)), daemon=True)
     sim.start()
     with EdgeLink(profile.link.sim_to_edge_endpoint, profile.link.edge_to_sim_endpoint) as dying:
         dying.send(DayStateMsg(0))
@@ -139,7 +173,38 @@ def test_unacked_frame_is_resent_after_edge_crash(profile):
     oracle = OracleThread(profile)
     oracle.start()
     sim.join(timeout=30)
+    stop.set()
     oracle.finish()
     (res,) = result
     assert res.acked == [0, 1, 2, 3, 4]
     assert res.resends >= 1
+
+
+def test_world_model_run_records_daily_state(profile):
+    oracle = OracleThread(profile, source="world")
+    oracle.start()
+    frames_per_day = profile.oracle.frames_per_day
+    res = sim_against(lambda: [oracle], profile, 3 * frames_per_day)
+    oracle.finish()
+    assert res.acked == list(range(3 * frames_per_day))
+    assert res.day_states == [0, 1, 2, 3]
+    db = sqlite3.connect(oracle.db_path)
+    assert db.execute("select policy from run").fetchone()[0] == "oracle"
+    assert [r[0] for r in db.execute("select distinct sim_day from leaf_day order by sim_day")] == [0, 1, 2, 3]
+    assert db.execute("select count(*) from leaf").fetchone()[0] == 100
+    assert db.execute("select count(*) from spray").fetchone()[0] > 0
+    hit_and_controlled = db.execute(
+        "select count(*) from spray_hit h join lesion_day d on d.lesion_id = h.lesion_id and d.stage = 'controlled'"
+    ).fetchone()[0]
+    assert hit_and_controlled > 0
+
+
+def test_no_spray_world_run(profile):
+    oracle = OracleThread(profile, source="world", spray=False)
+    oracle.start()
+    res = sim_against(lambda: [oracle], profile, 2 * profile.oracle.frames_per_day)
+    oracle.finish()
+    assert res.commands == 0
+    db = sqlite3.connect(oracle.db_path)
+    assert db.execute("select policy from run").fetchone()[0] == "no_spray"
+    assert db.execute("select count(*) from lesion_day where stage = 'controlled'").fetchone()[0] == 0

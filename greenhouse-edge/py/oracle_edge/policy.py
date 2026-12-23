@@ -54,6 +54,7 @@ class SprayRecord:
 class OraclePolicy:
     settings: OracleSettings
     source: DayStateSource
+    spray_enabled: bool = True  # False: baseline run, detect but never spray
     spray_log: list[SprayRecord] = field(default_factory=list)
     skipped_no_depth: int = 0
 
@@ -93,7 +94,7 @@ class OraclePolicy:
 
         found = self._detect(gt)
         detections = DetectionsMsg(frame.frame_id, tuple(det for _, det in found))
-        commands = self._spray_commands(frame, found)
+        commands = self._spray_commands(frame, found) if self.spray_enabled else []
         self._pending = _PendingFrame(frame.frame_id, {c.command_id for c in commands}, detections)
         out: list[Message] = [detections, *commands]
         if not commands:

@@ -1,4 +1,4 @@
-"""uv run -m oracle_edge --profile dev_mac [--max-frames N]"""
+"""uv run -m oracle_edge --profile dev_mac [--max-frames N] [--replay] [--no-spray]"""
 
 from __future__ import annotations
 
@@ -18,6 +18,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--profile", default="dev_mac", help="config/profiles/<name>.yaml (default: dev_mac)")
     parser.add_argument("--max-frames", type=int, default=None, help="stop after this many acked frames")
+    parser.add_argument(
+        "--replay", action="store_true", help="replay config lesion_schedule.json instead of simulating the disease"
+    )
+    parser.add_argument("--no-spray", action="store_true", help="baseline run: detect but never spray")
     parser.add_argument("-v", "--verbose", action="store_true", help="debug logging")
     args = parser.parse_args(argv)
 
@@ -26,7 +30,12 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     install_stop_signals()
-    run(load_profile(args.profile), max_frames=args.max_frames)
+    run(
+        load_profile(args.profile),
+        max_frames=args.max_frames,
+        source="replay" if args.replay else "world",
+        spray=not args.no_spray,
+    )
     return 0
 
 

@@ -226,3 +226,12 @@ def test_spray_record_lookup():
     record = policy.spray_record(cmd.command_id)
     assert (record.lesion_id, record.frame_id, record.sim_day) == (5, 1, 0)
     assert policy.spray_record(999) is None
+
+
+def test_no_spray_policy_sends_no_commands():
+    source = FakeSource((lesion_state(1), lesion_state(2)))
+    policy = OraclePolicy(SETTINGS, source, spray_enabled=False)
+    policy.start()
+    out = policy.on_frame(*make_pair(1))
+    assert of_type(out, CommandMsg) == []
+    assert out[-1] == AckMsg(1)

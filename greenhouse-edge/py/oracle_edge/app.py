@@ -23,6 +23,7 @@ from protocol import (
     Message,
 )
 from run_store import RunInfo, RunStore
+from world_model import DiseaseSettings, LeafRegistry, WorldModel
 
 log = logging.getLogger(__name__)
 
@@ -46,34 +47,49 @@ def load_disease_settings(profile: Profile) -> dict:
     return yaml.safe_load(profile.disease_settings.read_text()) or {}
 
 
-def make_source(profile: Profile) -> tuple[DayStateSource, str]:
-    """The day-state source and its name. world_model replaces the replay in task A5.1."""
-    return LesionSchedule.load(profile.lesion_schedule), "replay"
+SOURCES = ("world", "replay")
+
+
+def make_source(profile: Profile, source: str, store: RunStore) -> DayStateSource:
+    """world: world_model simulates the disease (default); replay: fixed lesion_schedule.json."""
+    if source == "world":
+        return WorldModel(
+            DiseaseSettings.load(profile.disease_settings),
+            LeafRegistry.load(profile.leaf_registry),
+            seed=profile.oracle.seed,
+            store=store,
+        )
+    if source == "replay":
+        return LesionSchedule.load(profile.lesion_schedule)
+    raise ValueError(f"unknown source {source!r}, expected one of {SOURCES}")
+
+
+def policy_name(source: str, spray: bool) -> str:
+    name = "oracle" if spray else "no_spray"
+    return name if source == "world" else f"{name}/{source}"
 
 
 def run(
     profile: Profile,
     max_frames: int | None = None,
     stop: threading.Event | None = None,
-    on_ready: callable | None = None,
+    source: str = "world",
+    spray: bool = True,
 ) -> Path:
     """Run until stop is set, max_frames frames are acked, or Ctrl+C. Returns the run.sqlite path."""
     stop = stop or threading.Event()
-    source, source_name = make_source(profile)
-    policy = OraclePolicy(profile.oracle, source)
     info = RunInfo(
         profile=profile.name,
-        policy=f"oracle/{source_name}",
+        policy=policy_name(source, spray),
         seed=profile.oracle.seed,
         disease_settings=load_disease_settings(profile),
         git_commit=git_commit(),
     )
     store = RunStore.create(profile.logs_dir, info)
+    policy = OraclePolicy(profile.oracle, make_source(profile, source, store), spray_enabled=spray)
     link = EdgeLink(profile.link.sim_to_edge_endpoint, profile.link.edge_to_sim_endpoint)
     log.info("oracle edge: sim->edge %s, edge->sim %s", profile.link.sim_to_edge_endpoint, profile.link.edge_to_sim_endpoint)
-    log.info("run database: %s", store.path)
-    if on_ready:
-        on_ready(store.path)
+    log.info("run database: %s (policy %s)", store.path, info.policy)
 
     frames: dict[int, FrameMsg] = {}
     acked = 0
