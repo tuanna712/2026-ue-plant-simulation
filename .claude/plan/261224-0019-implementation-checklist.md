@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.5.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.6.
 
 ## Progress log
 
@@ -34,6 +34,7 @@
 | 2026-12-24 | A4.2 | `SimLink`/`EdgeLink` over PUSH/PULL; send times out after 1 s instead of blocking; 47 tests pass (3 runs) |
 | 2026-12-24 | A4.3 | `DayStateSource` protocol and `LesionSchedule` replay; 55 tests pass |
 | 2026-12-24 | A4.4 | Aiming (back-projection, depth patch, standoff) and oracle policy; ack now after all command results (spec Order updated); depth-aligned-to-RGB convention in spec; 79 tests pass |
+| 2026-12-24 | A4.5 | SQLite run store: 11 tables + day_summary/plant_day views, greedy IoU matching, read-only open; schema.sql ships in the wheel; 90 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -50,7 +51,7 @@
   - [x] Task A4.2 ZeroMQ transport
   - [x] Task A4.3 Lesion schedule (replay source)
   - [x] Task A4.4 Oracle policy
-  - [ ] Task A4.5 Run store (SQLite)
+  - [x] Task A4.5 Run store (SQLite)
   - [ ] Task A4.6 Oracle edge process
   - [ ] Task A4.7 Fake sim and end-to-end test
   - [ ] Task A5.1 World model
@@ -266,16 +267,16 @@ Pure logic, no sockets.
 
 **Interfaces:**
 - Produces: tables and views exactly as in sim-first plan section 6.4 (`run`, `plant`, `leaf`, `lesion`, `lesion_day`, `leaf_day`, `frame`, `gt_lesion`, `detection`, `spray`, `spray_hit`; views `day_summary`, `plant_day`); `meta(key, value)` with `schema_version = 1`.
-- Produces: `RunStore.create(logs_dir: Path, run: RunInfo) -> RunStore` makes `logs_dir/<yyyymmdd-hhmmss>/run.sqlite` (adds `-1`, `-2` if taken), WAL mode; `RunStore.open(path: Path) -> RunStore` read-only; `.path -> Path`.
+- Produces: `RunStore.create(logs_dir: Path, run: RunInfo) -> RunStore` makes `logs_dir/<yyyymmdd-hhmmss>/run.sqlite` (adds `-1`, `-2` if taken), WAL mode; `RunStore.open(path: Path) -> RunStore` read-only, rejects another schema version; `.path -> Path`. `write_frame` skips a frame already stored (resend).
 - Produces: `@dataclass RunInfo(profile: str, policy: str, seed: int, disease_settings: dict, git_commit: str | None)`.
-- Produces writers (each commits): `add_leaves(rows: Iterable[LeafRow])`, `add_lesions(rows: Iterable[LesionRow])`, `write_day(sim_day: int, lesions: Iterable[LesionDayRow], leaves: Iterable[LeafDayRow])`, `write_frame(frame: FrameMsg, gt: GroundTruthMsg, detections: DetectionsMsg)` (matches detections to GT at IoU ≥ 0.5), `write_spray(cmd: CommandMsg, sim_day: int, frame_id: int, target_lesion_id: int | None)`, `write_spray_result(result: CommandResultMsg)` (fills `ok`, `detail`, `spray_hit`). Row types are frozen dataclasses in `store.py` with the table's columns.
+- Produces writers (each commits): `add_leaves(rows: Iterable[LeafRow])`, `add_lesions(rows: Iterable[LesionRow])`, `write_day(sim_day: int, lesions: Iterable[LesionDayRow], leaves: Iterable[LeafDayRow])`, `write_frame(frame: FrameMsg, gt: GroundTruthMsg, detections: DetectionsMsg)` (matches detections to GT at IoU ≥ 0.5), `write_spray(cmd: CommandMsg, sim_day: int, frame_id: int, target_lesion_id: int | None, target: Sequence[float])`, `write_spray_result(result: CommandResultMsg)` (fills `ok`, `detail`, `spray_hit`). Row types are frozen dataclasses in `store.py` with the table's columns.
 - Produces readers: `day_summary() -> list[dict]`, `query(sql: str, params=()) -> list[sqlite3.Row]`.
 
-- [ ] **Step 1:** Write tests: `test_create_makes_timestamped_db_with_schema_version`, `test_two_runs_same_second_get_distinct_dirs`, `test_write_frame_matches_detections_to_gt` (one matching, one false positive → `matched_lesion_id` set / null), `test_spray_result_fills_hits`, `test_day_summary_counts` (2 days of rows → per-day active/controlled counts and areas), `test_data_survives_without_close` (write, drop the object without `close()`, reopen → rows present).
-- [ ] **Step 2:** Run, expect `ModuleNotFoundError: run_store`.
-- [ ] **Step 3:** Write `schema.sql` (foreign keys on, indexes on `sim_day`, `frame_id`, `lesion_id`), then `store.py`.
-- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass.
-- [ ] **Step 5:** Commit `feat(run_store): SQLite run database`.
+- [x] **Step 1:** Write tests: `test_create_makes_timestamped_db_with_schema_version`, `test_two_runs_same_second_get_distinct_dirs`, `test_write_frame_matches_detections_to_gt` (one matching, one false positive → `matched_lesion_id` set / null), `test_spray_result_fills_hits`, `test_day_summary_counts` (2 days of rows → per-day active/controlled counts and areas), `test_data_survives_without_close` (write, drop the object without `close()`, reopen → rows present).
+- [x] **Step 2:** Run, expect `ModuleNotFoundError: run_store`.
+- [x] **Step 3:** Write `schema.sql` (foreign keys on, indexes on `sim_day`, `frame_id`, `lesion_id`), then `store.py`.
+- [x] **Step 4:** `uv run pytest -q`. Expected: all pass.
+- [x] **Step 5:** Commit `feat(run_store): SQLite run database`.
 
 ### Task A4.6: Oracle edge process
 
