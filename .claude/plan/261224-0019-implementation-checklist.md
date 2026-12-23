@@ -1,0 +1,519 @@
+# Sim-first implementation plan and checklist
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Follow the `project-structure` skill for every new file.
+
+**Goal:** Build the Unreal greenhouse simulator (`greenhouse-sim/`) end to end against a sample "oracle" edge app, with a disease simulation and a per-run database for measuring spraying effectiveness, then replace the oracle with the real ROS 2 edge app.
+
+**Architecture:** Unreal 5.9 (desktop, macOS first) renders plants, lesions and a simulated D435if, and talks to the edge app over ZeroMQ using the protocol in `greenhouse-edge/py/protocol/`. Until phase C the edge app is `oracle_edge`, which uses ground truth instead of a detector. `fake_sim` stands in for Unreal so the edge side is tested without the editor. `world_model` owns the true disease state and steps it daily; every run is recorded in one SQLite file (`run_store`) that `evaluator` reads (sim-first plan section 6).
+
+**Tech Stack:** Unreal Engine 5.9.0 (C++, Xcode 26.1.1), libzmq 4.3.5 + cppzmq, msgpack-cxx 9.0; Python 3.12 with uv, pyzmq, msgpack, numpy, PyYAML, Pillow, pytest; SQLite via the standard-library `sqlite3`.
+
+**Spec:** [261223-2328-sim-first-plan.md](261223-2328-sim-first-plan.md) (order and phases), [greenhouse-edge/docs/protocol-spec.md](../../greenhouse-edge/docs/protocol-spec.md) (wire contract), [261220-1739-mac-dev-mode-plan.md](261220-1739-mac-dev-mode-plan.md) (phase C details).
+
+## How to use this checklist
+
+- Tick a step (`- [x]`) as soon as it is done; tick the task header when all its steps are.
+- Keep **Current step** below pointing at the next unticked step.
+- Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
+- If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
+
+**Current step:** Task A1, step A1.2 (pin Xcode, turn off auto updates), then Task A2b (create the Unreal project).
+
+## Progress log
+
+| Date | Task | Note |
+| --- | --- | --- |
+| 2026-12-20 | Planning | Mac dev-mode plan written |
+| 2026-12-23 | Planning | Sim-first plan; UE 5.9 + desktop fixed; `project-structure` skill; `.gitignore`, README updated |
+| 2026-12-23 | A2, A3 | `greenhouse-edge/` scaffold, `.gitattributes`, protocol package (7 messages), 28 tests passing, `protocol-spec.md`. `DayStateMsg` moved to edge → sim, `CommandResultMsg` added |
+| 2026-12-24 | A1 | UE 5.9.0 installed with Engine Source at `/Users/Shared/Epic Games/UE_5.9` |
+| 2026-12-24 | Task 0 | `git lfs install`; 28 tests pass; groundwork committed on branch `sim-first` |
+| 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
+| 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
+
+## Status overview
+
+- [x] **Task 0** Commit the groundwork
+- [ ] **Phase A** Setup and contract
+  - [ ] Task A1 Machine and UE smoke test (install done)
+  - [x] Task A2 Edge repo scaffold
+  - [x] Task A3 Protocol package
+  - [ ] Task A2b Create the Unreal project
+  - [ ] Task A3b Protocol v2 (spray hits, lesion stages)
+  - [ ] Task A4.1 Profile loader
+  - [ ] Task A4.2 ZeroMQ transport
+  - [ ] Task A4.3 Lesion schedule (replay source)
+  - [ ] Task A4.4 Oracle policy
+  - [ ] Task A4.5 Run store (SQLite)
+  - [ ] Task A4.6 Oracle edge process
+  - [ ] Task A4.7 Fake sim and end-to-end test
+  - [ ] Task A5.1 World model
+  - [ ] Task A5.2 Headless season runner
+  - [ ] Task A5.3 Evaluator
+- [ ] **Phase B** Simulator, each step tested against the oracle
+  - [ ] Task B1 Plant scene with leaf IDs
+  - [ ] Task B2 Lesion system
+  - [ ] Task B3 Simulated D435if
+  - [ ] Task B4 Offline transfer check
+  - [ ] Task B5 SimBridge plugin and lockstep
+  - [ ] Task B6 Arm and spray
+  - [ ] Task B7 Day loop
+  - [ ] Task B8 Point-cloud export
+- [ ] **Phase C** Real edge app replaces the oracle
+- [ ] **Phase D** Move to target
+
+## Global Constraints
+
+- Engine **UE 5.9.x**, same hotfix for the whole team; Xcode **26.1.1** (26.4 is not compatible). Desktop app only, no web build.
+- Python **3.12** via uv; run everything from `greenhouse-edge/` with `uv run`.
+- Names and folders follow `.claude/skills/project-structure/SKILL.md`. All Unreal assets live under `Content/GreenhouseSim/`.
+- The protocol is the only coupling between sim and edge. Any field change bumps `SCHEMA_VERSION` and updates Python, C++ and `protocol-spec.md` together.
+- Sockets: Unreal **binds** `tcp://*:5555` (PUSH, sim → edge) and `tcp://*:5556` (PULL, edge → sim); the edge **connects**. Endpoints come from `config/profiles/<profile>.yaml`, never hard-coded.
+- World frame ROS REP 103 (meters, z up); camera poses are optical frames; depth `uint16` mm little-endian.
+- **Depth is aligned to the RGB camera** (decided in this plan, like realsense `aligned_depth_to_color`): `depth_pose == rgb_pose` and same field of view; only the resolution may differ. Task A4.4 adds this to `protocol-spec.md`.
+- Lesion stamp textures come from the PlantSeg **training** split only.
+- `world_model` is the only thing that changes the true disease state; the robot affects it only through `hit_lesion_ids` reported by the sim. Same seed + same `disease_settings.yaml` → identical `lesion_day` rows.
+- One run = one `run.sqlite` in `runs/<profile>/<yyyymmdd-hhmmss>/`; no `*.jsonl` logs.
+- Dev mode: 5 plants, lockstep clock. Numbers from oracle runs test plumbing only and never go in the report.
+- No OS-specific paths in code or config.
+- **No hard-coded tunables.** Every value in the "Defaults" section at the end lives in a settings file (profile YAML, `disease_settings.yaml`, Unreal data asset or `DefaultGame.ini`) and is read at run time, so it can be changed later without code changes. Code may only hold the same value as a fallback when the setting is missing, and logs a warning when it uses it.
+
+## Review Focus
+
+1. **Edge restarts mid-run.** Killing and restarting `oracle_edge` must not hang the sim: the sim resends the unacked frame after `ack_timeout_s` and the new oracle continues. Tested in A4.7 (`test_oracle_restart_recovers`) and checked by hand in B5.
+2. **Duplicate or out-of-order frames.** A resent frame must not cause a second spray of the same lesion. Tested in A4.4 (`test_resent_frame_does_not_spray_twice`).
+3. **Lesion on a pixel with no depth (0 mm).** The oracle must skip aiming for it (log, no command) instead of aiming at the camera origin. Tested in A4.4 (`test_lesion_without_depth_is_not_aimed`).
+4. **More than 255 leaflets.** Custom Stencil is 8-bit, so `leaf_id` 1..255 only. B1 checks the count; with more leaflets, switch the leaf-ID capture to an ID-color render target (B1 step 1.6).
+5. **Schedule days outside the file.** A sim day after the last listed day reuses the last day; a day before the first listed day is an error. Tested in A4.3.
+6. **Lesion growing past its leaf.** Diseased area on a leaf never exceeds the leaf area; the leaf is marked dead at `leaf_death_severity`. Tested in A5.1 (`test_area_capped_by_leaf`).
+7. **Crash mid-run.** Everything written before the crash stays readable in `run.sqlite` (commit per frame and per day). Tested in A4.5 (`test_data_survives_without_close`).
+
+---
+
+## Task 0: Commit the groundwork
+
+**Files:** everything currently untracked or modified (plans, skill, `.gitignore`, `.gitattributes`, README, CLAUDE.md, `greenhouse-edge/`).
+
+- [x] **Step 0.1:** Run `git lfs install` once on this machine (changes `~/.gitconfig`).
+- [x] **Step 0.2:** Run `cd greenhouse-edge && uv run pytest -q`. Expected: `28 passed`.
+- [x] **Step 0.3:** Commit on a branch `sim-first`:
+  ```bash
+  git checkout -b sim-first
+  git add .gitignore .gitattributes CLAUDE.md README.md .claude/plan .claude/skills greenhouse-edge
+  git commit -m "Add sim-first plans, project-structure skill and protocol package"
+  ```
+
+## Phase A: setup and contract
+
+### Task A1: Machine and UE smoke test
+
+- [x] **Step A1.1:** Install UE 5.9 with Engine Source (done 2026-12-24; 5.9.0, changelist 61469031).
+- [ ] **Step A1.2:** Turn off automatic macOS and App Store updates (System Settings → General → Software Update → Automatic Updates). Pin Xcode: `brew install xcodesorg/made/xcodes && xcodes select 26.1.1`; `xcodebuild -version` prints `Xcode 26.1.1`.
+- [ ] **Step A1.3:** In the Epic Games Launcher → UE 5.9 → Options, confirm "Editor symbols for debugging" is installed (needed to debug SimBridge).
+- [ ] **Step A1.4:** The smoke test is the project created in Task A2b (steps A2b.4–A2b.6). Tick this task when those pass.
+
+### Task A2: Edge repo scaffold (done)
+
+- [x] `greenhouse-edge/pyproject.toml`, `.python-version`, `uv.lock`
+- [x] `config/profiles/dev_mac.yaml`, `config/lesion_schedule.json`
+- [x] Root `.gitattributes` (LFS for Unreal assets, art, libraries; line endings)
+
+### Task A3: Protocol package (done)
+
+- [x] `py/protocol/geometry.py`: `Pose`, `Intrinsics`, `Box`
+- [x] `py/protocol/messages.py`: `FrameMsg`, `GroundTruthMsg`, `CommandResultMsg` (sim → edge); `DayStateMsg`, `AckMsg`, `DetectionsMsg`, `CommandMsg` (edge → sim); `ProtocolError`
+- [x] `py/protocol/codec.py`: `encode(msg) -> list[bytes]`, `decode(parts) -> Message`, `SCHEMA_VERSION = 1`
+- [x] `tests/protocol/test_codec.py`: 28 tests passing
+- [x] `docs/protocol-spec.md`
+
+### Task A3b: Protocol v2 (spray hits, lesion stages)
+
+**Files:**
+- Modify: `greenhouse-edge/py/protocol/messages.py`, `greenhouse-edge/py/protocol/codec.py` (`SCHEMA_VERSION = 2`), `greenhouse-edge/docs/protocol-spec.md`, `greenhouse-edge/config/lesion_schedule.json` (`visible` → `active`)
+- Test: `greenhouse-edge/tests/protocol/test_codec.py`
+
+**Interfaces:**
+- Produces: `CommandResultMsg(command_id: int, ok: bool, detail: str = "", hit_lesion_ids: tuple[int, ...] = ())`; `LesionStage` = `LATENT "latent"`, `ACTIVE "active"`, `CONTROLLED "controlled"` (`VISIBLE` removed).
+
+- [ ] **Step 1:** Update tests: `CommandResultMsg` round trip with `hit_lesion_ids=(3, 7)`; `LesionState` with each of the three stages; unknown stage `"visible"` → `ProtocolError`.
+- [ ] **Step 2:** Run, expect failures.
+- [ ] **Step 3:** Implement; bump `SCHEMA_VERSION` to 2; update the spec (stages, `hit_lesion_ids`, "Unreal fills `hit_lesion_ids` with lesions inside the spray footprint").
+- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass. Commit `feat(protocol): v2 spray hits and lesion stages`.
+
+### Task A2b: Create the Unreal project
+
+**Files:**
+- Create: `greenhouse-sim/GreenhouseSim.uproject`, `greenhouse-sim/Source/GreenhouseSim/*`, `greenhouse-sim/Config/*.ini` (generated by the editor)
+- Create: `greenhouse-sim/Content/GreenhouseSim/{Core,Plants,Lesions,Robot,Camera,UI,Maps}/`
+- Create: `greenhouse-sim/Content/GreenhouseSim/Maps/L_Sandbox.umap`
+
+- [ ] **Step A2b.1:** In the launcher, Launch UE 5.9 → Games → **Blank**, **C++**, Desktop, Maximum quality, Starter Content **off**, Raytracing off. Location: the repo root; name: `GreenhouseSim`. Create.
+- [ ] **Step A2b.2:** Close the editor and Xcode. Rename the folder `GreenhouseSim/` to `greenhouse-sim/` (`git mv` is not needed, it is untracked). Delete the generated `GreenhouseSim.xcworkspace` (ignored anyway). Reopen by double-clicking `greenhouse-sim/GreenhouseSim.uproject`; accept the rebuild prompt.
+- [ ] **Step A2b.3:** Project Settings:
+  - Rendering → Postprocessing → **Custom Depth-Stencil Pass = Enabled with Stencil**.
+  - Rendering → Lumen: Global Illumination and Reflections = Lumen; **Use Hardware Ray Tracing when available = off** (writes `r.Lumen.HardwareRayTracing=0`).
+  - Maps & Modes → Editor Startup Map and Game Default Map = `L_Sandbox` (after step A2b.5).
+  - Editor Preferences → Loading & Saving → Auto Save off (avoids surprise binary commits).
+- [ ] **Step A2b.4:** In the Content Browser create the folders `Content/GreenhouseSim/{Core,Plants,Lesions,Robot,Camera,UI,Maps}`.
+- [ ] **Step A2b.5:** Create level `L_Sandbox` (Basic template) in `Maps/`. Add a Nanite-enabled mesh (any engine cube with Nanite on) and a SceneCapture2D writing to a new render target `RT_SmokeTest` in `Camera/`.
+- [ ] **Step A2b.6:** Smoke test. Expected: C++ project builds in the editor (Tools → Refresh/Compile, or Live Coding Ctrl+Alt+F11); Play In Editor runs 10 minutes without a crash; `RT_SmokeTest` shows the scene. If the editor crashes: launch with `-BindlessOff`, delete `greenhouse-sim/DerivedDataCache/`, and log it.
+- [ ] **Step A2b.7:** Confirm git sees only source files: `git status --short greenhouse-sim` lists `.uproject`, `Config/`, `Source/`, `Content/` and no `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`. `git check-attr filter greenhouse-sim/Content/GreenhouseSim/Maps/L_Sandbox.umap` prints `lfs`.
+- [ ] **Step A2b.8:** Commit: `git add greenhouse-sim && git commit -m "Create GreenhouseSim UE 5.9 project"`. Tick Task A1.
+
+### Task A4.1: Profile loader
+
+**Files:**
+- Create: `greenhouse-edge/py/profiles/__init__.py`, `greenhouse-edge/py/profiles/loader.py`
+- Modify: `greenhouse-edge/pyproject.toml` (add `pyyaml>=6`, `py/profiles` to wheel packages), `greenhouse-edge/config/profiles/dev_mac.yaml` (add `oracle.spray_standoff_m: 0.15`, `oracle.frames_per_day: 20`, `oracle.seed: 0`, `disease_settings: config/disease_settings.yaml`, `leaf_registry: config/leaf_ids.json`, and the `season:` and `data:` sections with the values from "Defaults"); `.gitignore` (add `greenhouse-edge/data/`)
+- Test: `greenhouse-edge/tests/profiles/test_loader.py`
+
+**Interfaces:**
+- Produces:
+  - `EDGE_ROOT: Path` (the `greenhouse-edge/` folder)
+  - `@dataclass(frozen=True) LinkSettings(sim_to_edge_endpoint: str, edge_to_sim_endpoint: str, ack_timeout_s: float)`
+  - `@dataclass(frozen=True) OracleSettings(box_jitter_px: float, dropout: float, spray_duration_s: float, spray_standoff_m: float, frames_per_day: int, seed: int)`
+  - `@dataclass(frozen=True) Profile(name: str, link: LinkSettings, oracle: OracleSettings, season: SeasonSettings, data: DataSettings, lesion_schedule: Path, disease_settings: Path, leaf_registry: Path, logs_dir: Path)`; paths are absolute, resolved against `EDGE_ROOT`
+  - `@dataclass(frozen=True) SeasonSettings(days: int, seeds: tuple[int, ...])`
+  - `@dataclass(frozen=True) DataSettings(plantseg_dir: Path, detector_onnx: Path, lesion_stamps_dir: Path)`
+  - `load_profile(name: str, root: Path = EDGE_ROOT) -> Profile` reads `root/config/profiles/<name>.yaml`
+  - `bind_endpoint(connect_endpoint: str) -> str`: `"tcp://localhost:5555"` → `"tcp://*:5555"`
+
+- [ ] **Step 1:** Write tests: `test_load_dev_mac` (name `dev_mac`, `link.sim_to_edge_endpoint == "tcp://localhost:5555"`, `oracle.frames_per_day == 20`, `season.days == 30`, `season.seeds == (0, 1, 2, 3, 4)`, `lesion_schedule.is_absolute()`), `test_missing_profile_raises` (`FileNotFoundError` naming the path), `test_missing_key_raises` (profile without `link` → `KeyError` or `ValueError` mentioning `link`), `test_bind_endpoint` (`tcp://localhost:5555` → `tcp://*:5555`, `tcp://host.docker.internal:5556` → `tcp://*:5556`).
+- [ ] **Step 2:** `uv run pytest tests/profiles -q`. Expected: fails with `ModuleNotFoundError: profiles`.
+- [ ] **Step 3:** Implement `loader.py` with `yaml.safe_load`; keys not in the dataclasses (camera, detector, scene) are ignored for now.
+- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass.
+- [ ] **Step 5:** Commit `feat(edge): profile loader`.
+
+### Task A4.2: ZeroMQ transport
+
+**Files:**
+- Create: `greenhouse-edge/py/protocol/transport.py`
+- Modify: `greenhouse-edge/pyproject.toml` (add `pyzmq>=26`), `greenhouse-edge/py/protocol/__init__.py` (export `EdgeLink`, `SimLink`)
+- Test: `greenhouse-edge/tests/protocol/test_transport.py`
+
+**Interfaces:**
+- Consumes: `encode`, `decode`, `SIM_TO_EDGE`, `EDGE_TO_SIM` (A3); `bind_endpoint` (A4.1).
+- Produces:
+  - `EdgeLink(sim_to_edge: str, edge_to_sim: str)`: connects PULL to `sim_to_edge`, PUSH to `edge_to_sim`.
+  - `SimLink(sim_to_edge: str, edge_to_sim: str)`: binds PUSH on `sim_to_edge`, PULL on `edge_to_sim` (bind strings like `tcp://*:5555` or `tcp://127.0.0.1:*`); `.endpoints -> tuple[str, str]` gives the actual bound connect strings (for random ports in tests).
+  - Both: `send(msg: Message) -> None` (raises `ValueError` if the message type belongs to the other direction), `recv(timeout_s: float) -> Message | None` (`None` on timeout), `close() -> None`, context-manager support.
+  - Socket options: `LINGER=0`; PUSH `SNDHWM=100`.
+
+- [ ] **Step 1:** Write tests using `SimLink("tcp://127.0.0.1:*", "tcp://127.0.0.1:*")` and an `EdgeLink` on its `.endpoints`: `test_sim_to_edge_round_trip` (FrameMsg arrives equal), `test_edge_to_sim_round_trip` (AckMsg), `test_recv_timeout_returns_none` (`recv(0.05) is None`), `test_wrong_direction_rejected` (`SimLink.send(AckMsg(1))` raises `ValueError`), `test_edge_reconnects_after_restart` (close EdgeLink, open a new one, next message still arrives).
+- [ ] **Step 2:** Run, expect `ImportError: EdgeLink`.
+- [ ] **Step 3:** Implement with `zmq.Context.instance()`, `send_multipart`/`recv_multipart`, `zmq.Poller` for the timeout.
+- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass.
+- [ ] **Step 5:** Commit `feat(protocol): ZeroMQ transport`.
+
+### Task A4.3: Lesion schedule
+
+**Files:**
+- Create: `greenhouse-edge/py/oracle_edge/__init__.py`, `greenhouse-edge/py/oracle_edge/schedule.py`
+- Modify: `greenhouse-edge/pyproject.toml` (add `py/oracle_edge` to wheel packages)
+- Test: `greenhouse-edge/tests/oracle_edge/test_schedule.py`
+
+**Interfaces:**
+- Produces: `DayStateSource` (`typing.Protocol` in `oracle_edge/schedule.py`) with `first_day() -> DayStateMsg` and `next_day(hits: frozenset[int]) -> DayStateMsg`; both `LesionSchedule` (replay, here) and `WorldModel` (A5.1) implement it.
+- Produces: `LesionSchedule.load(path: Path) -> LesionSchedule`; `.day_state(sim_day: int, sprayed: frozenset[int] = frozenset()) -> DayStateMsg` (lesions whose id is in `sprayed` get `sprayed=True`); `first_day()`/`next_day(hits)` keep a running sprayed set.
+
+- [ ] **Step 1:** Write tests against `config/lesion_schedule.json`: `test_listed_day` (day 2 has lesion ids `{1, 2, 3}`, lesion 1 `radius_mm == 2.5`), `test_unlisted_day_reuses_last` (day 9 equals day 2's lesions), `test_day_before_first_raises` (`ValueError`), `test_sprayed_ids_marked` (`day_state(1, frozenset({1}))`: lesion 1 sprayed, lesion 2 not), `test_days_must_be_sorted_and_unique` (a temp file with days `[1, 1]` → `ValueError`).
+- [ ] **Step 2:** Run, expect `ModuleNotFoundError: oracle_edge`.
+- [ ] **Step 3:** Implement; parse lesions with `LesionState.from_wire`.
+- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass.
+- [ ] **Step 5:** Commit `feat(oracle): lesion schedule`.
+
+### Task A4.4: Oracle policy
+
+Pure logic, no sockets.
+
+**Files:**
+- Create: `greenhouse-edge/py/oracle_edge/aiming.py`, `greenhouse-edge/py/oracle_edge/policy.py`
+- Modify: `greenhouse-edge/docs/protocol-spec.md` (add "depth is aligned to RGB" under Conventions)
+- Test: `greenhouse-edge/tests/oracle_edge/test_aiming.py`, `greenhouse-edge/tests/oracle_edge/test_policy.py`
+
+**Interfaces:**
+- Consumes: `OracleSettings` (A4.1), `LesionSchedule` (A4.3), protocol messages (A3).
+- Produces:
+  - `aiming.backproject(u: float, v: float, depth_m: float, k: Intrinsics, pose: Pose) -> np.ndarray` (world point, shape `(3,)`)
+  - `aiming.depth_at(frame: FrameMsg, u: float, v: float) -> float | None` (meters, median of the 5×5 depth patch at the RGB pixel scaled to depth resolution, ignoring zeros; `None` if all zero)
+  - `aiming.nozzle_pose(target: np.ndarray, camera_pose: Pose, standoff_m: float) -> Pose` (position `standoff_m` before the target on the camera→target ray; orientation = camera orientation)
+  - `OraclePolicy(settings: OracleSettings, source: DayStateSource)`:
+    - `start() -> list[Message]` → `[source.first_day()]`
+    - `on_frame(frame: FrameMsg, gt: GroundTruthMsg) -> list[Message]` → `[DetectionsMsg, *CommandMsg, (DayStateMsg if the day ends), AckMsg]`; `AckMsg` always last
+    - `on_command_result(msg: CommandResultMsg) -> None` (collects `hit_lesion_ids` for the day; at day end `source.next_day(hits)` builds the next `DayStateMsg`)
+    - `sprayed: frozenset[int]` (lesion ids with a spray command sent), `spray_log: list[dict]` (one record per CommandMsg: `command_id`, `lesion_id`, `frame_id`, `sim_day`, `target`)
+
+- [ ] **Step 1:** Write `test_aiming.py`: `test_backproject_center_pixel` (pixel at `(cx, cy)`, depth 1 m, identity pose → `[0, 0, 1]`), `test_backproject_uses_pose` (pose translated by `(1, 0, 0)` → x shifted by 1), `test_depth_at_scales_rgb_to_depth_pixel` (depth image half the RGB size, value read from the scaled pixel), `test_depth_at_all_zero_is_none`, `test_nozzle_pose_standoff` (target `[0,0,1]`, camera at origin, standoff 0.15 → position `[0,0,0.85]`).
+- [ ] **Step 2:** Write `test_policy.py` with settings `jitter=0, dropout=0, frames_per_day=3`: `test_detections_equal_gt_boxes`, `test_ack_is_last_and_matches_frame`, `test_each_lesion_sprayed_once` (same lesion in 3 frames → 1 CommandMsg with `spray=True`, `spray_duration_s` from settings), `test_resent_frame_does_not_spray_twice`, `test_lesion_without_depth_is_not_aimed` (depth all 0 → no CommandMsg, still acked), `test_day_advances_after_frames_per_day` (third frame's output contains the next `DayStateMsg` before the AckMsg; a fake `DayStateSource` records that `next_day` got the hits from the `CommandResultMsg`s), `test_dropout_and_jitter_are_seeded` (dropout 0.5, seed 0: two policies give identical detections).
+- [ ] **Step 3:** Run, expect import errors.
+- [ ] **Step 4:** Implement `aiming.py`, then `policy.py` (use `numpy.random.default_rng(settings.seed)`; command ids start at 1).
+- [ ] **Step 5:** Add the depth-alignment convention to `protocol-spec.md`.
+- [ ] **Step 6:** `uv run pytest -q`. Expected: all pass.
+- [ ] **Step 7:** Commit `feat(oracle): policy and aiming`.
+
+### Task A4.5: Run store (SQLite)
+
+**Files:**
+- Create: `greenhouse-edge/py/run_store/__init__.py`, `greenhouse-edge/py/run_store/schema.sql`, `greenhouse-edge/py/run_store/store.py`
+- Modify: `greenhouse-edge/pyproject.toml` (add `py/run_store` to wheel packages; include `schema.sql` as package data)
+- Test: `greenhouse-edge/tests/run_store/test_store.py`
+
+**Interfaces:**
+- Produces: tables and views exactly as in sim-first plan section 6.4 (`run`, `plant`, `leaf`, `lesion`, `lesion_day`, `leaf_day`, `frame`, `gt_lesion`, `detection`, `spray`, `spray_hit`; views `day_summary`, `plant_day`); `meta(key, value)` with `schema_version = 1`.
+- Produces: `RunStore.create(logs_dir: Path, run: RunInfo) -> RunStore` makes `logs_dir/<yyyymmdd-hhmmss>/run.sqlite` (adds `-1`, `-2` if taken), WAL mode; `RunStore.open(path: Path) -> RunStore` read-only; `.path -> Path`.
+- Produces: `@dataclass RunInfo(profile: str, policy: str, seed: int, disease_settings: dict, git_commit: str | None)`.
+- Produces writers (each commits): `add_leaves(rows: Iterable[LeafRow])`, `add_lesions(rows: Iterable[LesionRow])`, `write_day(sim_day: int, lesions: Iterable[LesionDayRow], leaves: Iterable[LeafDayRow])`, `write_frame(frame: FrameMsg, gt: GroundTruthMsg, detections: DetectionsMsg)` (matches detections to GT at IoU ≥ 0.5), `write_spray(cmd: CommandMsg, sim_day: int, frame_id: int, target_lesion_id: int | None)`, `write_spray_result(result: CommandResultMsg)` (fills `ok`, `detail`, `spray_hit`). Row types are frozen dataclasses in `store.py` with the table's columns.
+- Produces readers: `day_summary() -> list[dict]`, `query(sql: str, params=()) -> list[sqlite3.Row]`.
+
+- [ ] **Step 1:** Write tests: `test_create_makes_timestamped_db_with_schema_version`, `test_two_runs_same_second_get_distinct_dirs`, `test_write_frame_matches_detections_to_gt` (one matching, one false positive → `matched_lesion_id` set / null), `test_spray_result_fills_hits`, `test_day_summary_counts` (2 days of rows → per-day active/controlled counts and areas), `test_data_survives_without_close` (write, drop the object without `close()`, reopen → rows present).
+- [ ] **Step 2:** Run, expect `ModuleNotFoundError: run_store`.
+- [ ] **Step 3:** Write `schema.sql` (foreign keys on, indexes on `sim_day`, `frame_id`, `lesion_id`), then `store.py`.
+- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass.
+- [ ] **Step 5:** Commit `feat(run_store): SQLite run database`.
+
+### Task A4.6: Oracle edge process
+
+**Files:**
+- Create: `greenhouse-edge/py/oracle_edge/__main__.py`, `greenhouse-edge/py/oracle_edge/app.py`
+- Test: covered by A4.7 end-to-end tests
+
+**Interfaces:**
+- Consumes: `load_profile`, `EdgeLink`, `LesionSchedule`, `OraclePolicy`, `RunStore`.
+- Produces:
+  - `app.run(profile: Profile, max_frames: int | None = None, stop: threading.Event | None = None) -> Path` (returns the run dir). Loop: send `policy.start()`; then receive; buffer `FrameMsg` by `frame_id` until its `GroundTruthMsg` arrives; on the pair call `on_frame`, write to the run store, send outputs in order; pass `CommandResultMsg` to `on_command_result` and `write_spray_result`. Exits on `stop`, `max_frames` or Ctrl+C. Uses `LesionSchedule` until A5.1, then `WorldModel` by default (`--replay` keeps the schedule; `--no-spray` sends no spray commands, for baseline runs).
+  - CLI: `uv run -m oracle_edge --profile dev_mac [--max-frames N]`; prints the endpoints and run dir at start.
+
+- [ ] **Step 1:** Implement `app.py` and `__main__.py` (`argparse`, `main(argv: list[str] | None = None) -> int`).
+- [ ] **Step 2:** `uv run -m oracle_edge --help` prints usage; `uv run -m oracle_edge --profile dev_mac` starts and waits (no sim yet), Ctrl+C exits cleanly with code 0.
+- [ ] **Step 3:** Commit `feat(oracle): edge process`.
+
+### Task A4.7: Fake sim and end-to-end test
+
+**Files:**
+- Create: `greenhouse-edge/py/fake_sim/__init__.py`, `greenhouse-edge/py/fake_sim/frames.py`, `greenhouse-edge/py/fake_sim/app.py`, `greenhouse-edge/py/fake_sim/__main__.py`
+- Modify: `greenhouse-edge/pyproject.toml` (add `pillow>=11`, `py/fake_sim` to wheel packages)
+- Test: `greenhouse-edge/tests/fake_sim/test_frames.py`, `greenhouse-edge/tests/fake_sim/test_end_to_end.py`
+
+**Interfaces:**
+- Consumes: `SimLink`, protocol messages, `Profile`, `bind_endpoint`, `oracle_edge.app.run`.
+- Produces:
+  - `frames.synthetic_pair(frame_id: int, sim_day: int, day_state: DayStateMsg, rgb_k: Intrinsics, depth_k: Intrinsics) -> tuple[FrameMsg, GroundTruthMsg]`: green background, one brown square per visible lesion (position from `uv`, size from `radius_mm`), flat depth 500 mm, GT boxes = the squares, `depth_pose == rgb_pose`.
+  - `frames.load_pair(png_path: Path, ...)`: optional real PNG frames from `--frames DIR` (GT from a sidecar `<name>.json` with `lesions`); synthetic is the default.
+  - `@dataclass FakeSimResult(acked: list[int], resends: int, commands: int, day_states: list[int])`
+  - `app.run(profile: Profile, num_frames: int, frames_dir: Path | None = None, stop: threading.Event | None = None) -> FakeSimResult`: binds via `bind_endpoint`; waits for the first `DayStateMsg`; per frame sends Frame + GT, waits for `AckMsg(frame_id)` up to `ack_timeout_s`, resends on timeout; answers each `CommandMsg` with `CommandResultMsg(ok=True, hit_lesion_ids=...)`, hitting the visible lesions within `r_spray` of the aimed point (same flat-depth geometry as `synthetic_pair`); applies `DayStateMsg` to the next frames.
+  - CLI: `uv run -m fake_sim --profile dev_mac --frames-count 100 [--frames DIR]`
+
+- [ ] **Step 1:** Write `test_frames.py`: `test_synthetic_pair_shapes_match_intrinsics`, `test_gt_box_covers_brown_pixels`, `test_latent_lesions_not_drawn`.
+- [ ] **Step 2:** Write `test_end_to_end.py` (profile from `load_profile("dev_mac")` with endpoints replaced by free localhost ports, `ack_timeout_s=0.5`, `logs_dir=tmp_path`, oracle in a thread): `test_hundred_frames_acked_in_order` (`acked == list(range(100))`, `resends == 0`), `test_run_store_written` (`run.sqlite` has 100 `frame` rows), `test_each_visible_lesion_sprayed_once` (`spray.target_lesion_id` unique, every spray has ≥ 1 `spray_hit`), `test_days_advance` (`day_states` starts `[0, 1, 2, ...]`), `test_oracle_restart_recovers` (stop the oracle after frame 30, start a new one; all 100 frames acked, `resends >= 1`).
+- [ ] **Step 3:** Run, expect import errors.
+- [ ] **Step 4:** Implement `frames.py`, `app.py`, `__main__.py`.
+- [ ] **Step 5:** `uv run pytest -q`. Expected: all pass, end-to-end under 30 s.
+- [ ] **Step 6:** By hand, two terminals: `uv run -m oracle_edge --profile dev_mac` and `uv run -m fake_sim --profile dev_mac --frames-count 100`. Expected: fake sim prints 100 acks; `sqlite3 runs/dev_mac/<ts>/run.sqlite 'select count(*) from frame'` prints 100.
+- [ ] **Step 7:** Update README quick start if commands changed. Commit `feat(edge): fake sim and end-to-end test`.
+
+### Task A5.1: World model
+
+**Files:**
+- Create: `greenhouse-edge/py/world_model/__init__.py`, `greenhouse-edge/py/world_model/settings.py`, `greenhouse-edge/py/world_model/leaves.py`, `greenhouse-edge/py/world_model/model.py`
+- Create: `greenhouse-edge/config/disease_settings.yaml`, placeholder `greenhouse-edge/config/leaf_ids.json` (5 plants × 20 leaflets, area 1500 mm², `mm_per_uv` 45; replaced in B1.5)
+- Modify: `greenhouse-edge/pyproject.toml` (add `py/world_model`)
+- Test: `greenhouse-edge/tests/world_model/test_model.py`
+
+**Interfaces:**
+- Consumes: `LesionState`, `LesionStage`, `DayStateMsg` (A3b); `DayStateSource` (A4.3); `RunStore.write_day`, `add_lesions`, `add_leaves` (A4.5).
+- Produces: `DiseaseSettings.load(path: Path) -> DiseaseSettings` (fields `r_s_mm_per_day`, `spread_distance_mm` (d), `latent_days` (L), `r_spray_mm`, `infection_prob_per_day` (P), `spray_efficacy`, `protection_days`, `max_radius_mm`, `leaf_death_severity`, `seeds: list[SeedSpec]`); `LeafRegistry.load(path: Path)` (`leaf_id → plant_id, area_mm2, mm_per_uv, neighbours`).
+- Produces: `WorldModel(settings: DiseaseSettings, leaves: LeafRegistry, seed: int, store: RunStore | None = None)` implementing `DayStateSource`: `first_day()` seeds and returns day 0; `next_day(hits: frozenset[int]) -> DayStateMsg` runs the daily step of sim-first plan 6.3 in its order (spray effect, latent → active, growth, spread, leaf death, write snapshot); `.day -> int`; `.lesions -> dict[int, LesionState]`.
+
+- [ ] **Step 1:** Write tests (small registry, `P=0` unless the test needs spread): `test_same_seed_same_history` (two models, 10 days, identical states), `test_latent_becomes_active_after_L_days`, `test_active_grows_by_r_s`, `test_controlled_does_not_grow_or_spread`, `test_spray_efficacy_one_controls_all_hits`, `test_spray_efficacy_zero_controls_none`, `test_protected_area_blocks_new_infection` (`P=1`, hit at day 0 → no new lesion within `r_spray` for `protection_days`), `test_spread_stays_within_d` (`P=1`: new lesions within `d` of the parent on the same or a neighbouring leaf), `test_area_capped_by_leaf` (leaf diseased area ≤ leaf area; leaf marked dead at `leaf_death_severity`), `test_snapshot_written_each_day` (with a store: `lesion_day` and `leaf_day` rows for every day).
+- [ ] **Step 2:** Run, expect `ModuleNotFoundError: world_model`.
+- [ ] **Step 3:** Write `disease_settings.yaml` with the defaults below and the placeholder `leaf_ids.json`. The header comment says the values are placeholders to be replaced from the build plan / literature before scored runs.
+  ```yaml
+  r_s_mm_per_day: 0.5          # r_s: radial growth of an active lesion
+  spread_distance_mm: 30       # d: max distance of a new infection from its parent
+  latent_days: 4               # L: latent -> active
+  r_spray_mm: 25               # r_spray: spray footprint radius on the leaf
+  infection_prob_per_day: 0.15 # P: chance an active lesion starts a new one per day
+  spray_efficacy: 0.9          # chance a hit lesion becomes controlled
+  protection_days: 7           # sprayed area protected from new infections
+  max_radius_mm: 8
+  leaf_death_severity: 0.5
+  seeds: {per_plant: 2, day: 0}
+  ```
+- [ ] **Step 4:** Implement `settings.py`, `leaves.py`, `model.py` (one `numpy.random.default_rng(seed)`; lesion area = π r², capped by leaf area).
+- [ ] **Step 5:** `uv run pytest -q`. Expected: all pass. Switch `oracle_edge` default source to `WorldModel` (A4.6 note). Commit `feat(world_model): daily disease simulation`.
+
+### Task A5.2: Headless season runner
+
+**Files:**
+- Create: `greenhouse-edge/py/world_model/__main__.py`, `greenhouse-edge/py/world_model/season.py`
+- Test: `greenhouse-edge/tests/world_model/test_season.py`
+
+**Interfaces:**
+- Consumes: `WorldModel`, `RunStore`, `load_profile`.
+- Produces: `season.run_season(profile: Profile, policy: str, seed: int, days: int, detection_rate: float = 1.0) -> Path` (returns the `run.sqlite` path). Policies: `no_spray` (hits always empty) and `oracle` (each `active` lesion is hit on the first day it is active, with probability `detection_rate`). CLI: `uv run -m world_model --profile dev_mac --policy oracle [--seed N] [--days N] [--detection-rate 0.8]`; `--days` defaults to `profile.season.days`; without `--seed` it runs every seed in `profile.season.seeds`, one `run.sqlite` each.
+
+- [ ] **Step 1:** Write tests: `test_no_spray_never_controls` (no `controlled` rows), `test_oracle_reduces_active_area` (same seed, 30 days: final active area for `oracle` < `no_spray`), `test_run_row_records_policy_and_settings`.
+- [ ] **Step 2:** Run, expect import errors. Implement. Run, expect pass.
+- [ ] **Step 3:** By hand: both CLI runs finish in under 10 s each. Commit `feat(world_model): headless season runner`.
+
+### Task A5.3: Evaluator
+
+**Files:**
+- Create: `greenhouse-edge/py/evaluator/__init__.py`, `greenhouse-edge/py/evaluator/metrics.py`, `greenhouse-edge/py/evaluator/__main__.py`
+- Modify: `greenhouse-edge/pyproject.toml` (add `py/evaluator`)
+- Test: `greenhouse-edge/tests/evaluator/test_metrics.py`
+
+**Interfaces:**
+- Consumes: `RunStore.open`, `day_summary`, `query`.
+- Produces: `metrics.audpc(days: Sequence[int], values: Sequence[float]) -> float` (trapezoid rule); `metrics.run_metrics(store: RunStore) -> dict` with keys `policy`, `seed`, `days`, `audpc_area_mm2`, `audpc_severity`, `final_severity_mean`, `leaves_dead`, `lesions_total`, `lesions_controlled_pct`, `time_to_treatment_days_mean`, `sprays`, `spray_seconds`, `wasted_sprays`, `detection_recall`, `detection_precision` (detection keys `None` for headless runs); `metrics.compare(runs: list[dict]) -> list[dict]` adds `audpc_reduction_vs_no_spray` when a `no_spray` run with the same seed is present.
+- CLI: `uv run -m evaluator RUN_DIR [RUN_DIR ...]` prints a table and writes `report.csv` in the common parent folder.
+
+- [ ] **Step 1:** Write tests: `test_audpc_known_curve` (days `[0, 1, 2]`, values `[0, 2, 4]` → 4.0), `test_run_metrics_on_tiny_store` (hand-built 2-day store), `test_compare_adds_reduction` (no_spray AUDPC 100, oracle 40 → 0.6).
+- [ ] **Step 2:** Run, expect import errors. Implement. Run, expect pass.
+- [ ] **Step 3:** By hand: run A5.2 for both policies with seed 0, then the evaluator on both; `oracle` shows a positive `audpc_reduction_vs_no_spray`. Log the numbers. Commit `feat(evaluator): effectiveness metrics`. Tick Phase A.
+
+## Phase B: the simulator
+
+Unreal tasks are editor work: each step ends with a visible check instead of a unit test. C++ follows the Unreal coding standard and the skill. Commit after each step that changes assets (small commits; binaries do not merge).
+
+### Task B1: Plant scene with leaf IDs
+
+**Files (assets):** `Plants/SM_Stem_*`, `Plants/SM_Leaflet_*`, `Plants/M_Leaf`, `Plants/MI_Leaf_Healthy`, `Plants/BP_TomatoPlant`, `Maps/L_GreenhouseRow`
+**Files (C++):** `Source/GreenhouseSim/Public/PlantIdentityComponent.h`, `Private/PlantIdentityComponent.cpp`
+
+**Interfaces:**
+- Produces: `UPlantIdentityComponent` on each `BP_TomatoPlant` with `int32 PlantId` and `TArray<FLeafletInfo>` (`int32 LeafId`, component reference). `LeafId` is written into the leaflet mesh's Custom Stencil value. IDs: `PlantId` 0..N-1, `LeafId` 1..255 unique in the level, 0 = not a leaflet.
+- Produces: `config/leaf_ids.json` export (B1.5) listing per leaflet `plant_id`, `leaf_id`, component name, `area_mm2` (mesh surface area), `mm_per_uv` and `neighbours` (leaf ids of the same plant within 30 mm); format as read by `LeafRegistry.load` (A5.1).
+
+- [ ] **Step B1.1:** Plant source. **Default: a placeholder plant** so B1 is not blocked: `SM_Leaflet_Placeholder` (a subdivided, slightly curved plane, UV 0..1, about 60 × 35 mm) and `SM_Stem_Placeholder`, placed by the `BP_TomatoPlant` construction script. Plant shape values live in data asset `Core/DA_PlantConfig` (`LeafletsPerPlant = 20`, `PlantHeightCm = 80`, leaflet mesh references, random seed). When the real tomato assets (the "Fig. 7" assets of the build plan) arrive, import them as FBX into `Plants/` and switch the mesh references in `DA_PlantConfig`; log source and license.
+- [ ] **Step B1.2 (real assets only):** Split leaflets into separate static meshes (in Blender if needed: one object per leaflet, pivot at the petiole, UVs 0..1 per leaflet with no overlap; needed for B2 stamping). Names `SM_Leaflet_01..` and `SM_Stem_01..`.
+- [ ] **Step B1.3:** Build `BP_TomatoPlant` from the pieces; add `UPlantIdentityComponent` (C++) that assigns leaf IDs on construction from a level-wide counter and sets `bRenderCustomDepth=true` and `CustomDepthStencilValue=LeafId` on each leaflet.
+- [ ] **Step B1.4:** Create `L_GreenhouseRow`: a row of 5 plants, floor, simple greenhouse lighting (directional + sky light, Lumen). Set as default map.
+- [ ] **Step B1.5:** Add an editor utility (or `UPlantIdentityComponent` call-in-editor function) writing `greenhouse-edge/config/leaf_ids.json`. Check the leaflet count; if over 255, do step B1.6.
+- [ ] **Step B1.6 (only if > 255 leaflets):** Replace the stencil-based ID with an ID-color capture (unlit material outputting `LeafId` as 16-bit color in a dedicated SceneCapture) and log the decision.
+- [ ] **Step B1.7:** Check: a SceneCapture of Custom Stencil (post-process material in `Camera/M_PP_StencilView`) shows one distinct value per leaflet; sampled values match `leaf_ids.json`.
+- [ ] **Step B1.8:** The export replaces the placeholder `leaf_ids.json`; update `config/lesion_schedule.json` to real `plant_id`/`leaf_id` values. Run `uv run pytest -q` and one headless season (A5.2) on the real registry. Commit.
+
+### Task B2: Lesion system
+
+**Files:** `greenhouse-edge/tools/make_lesion_stamps.py`, `greenhouse-edge/tests/tools/test_make_lesion_stamps.py`; assets `Lesions/T_LesionStamp_##_A`, `Lesions/M_Leaf` (lesion layer), `Lesions/RT_LeafletLesions_*`, `Lesions/M_LesionStamp`; C++ `Source/GreenhouseSim/{Public,Private}/LesionManager.{h,cpp}`, `LesionGroundTruth.{h,cpp}`
+
+**Interfaces:**
+- Consumes: `LeafId` per leaflet (B1); `DayStateMsg` JSON shape (A3) loaded from disk in this task.
+- Produces: `ALesionManager::ApplyDayState(const FDayStateMsg&)` (clears and restamps all leaflet render targets; `latent` lesions are skipped; `controlled` lesions use a dried look); `ALesionManager::ComputeGroundTruth(const USceneCaptureComponent2D*) -> TArray<FLesionGT>` (box and `size_px` per visible lesion from a lesion-ID capture). C++ `FDayStateMsg`/`FLesionGT` structs are temporary here and move to SimBridge in B5.
+
+- [ ] **Step B2.1:** Write `make_lesion_stamps.py` (CLI: `--plantseg DIR --split train --out DIR --count N`, defaults from `profile.data`: `plantseg_dir = data/plantseg`, out `lesion_stamps_dir = data/lesion_stamps`) cutting RGBA crops from **training** masks only. Until PlantSeg is in `data/plantseg/`, `--synthetic N` writes procedural stamps (irregular brown blotch with a darker ring and soft alpha) so B2 can go on; replace them with PlantSeg stamps before B4. Tests: `test_refuses_non_train_split`, `test_crop_alpha_matches_mask` on a tiny fixture image, `test_synthetic_stamps_have_alpha`.
+- [ ] **Step B2.2:** Import 20–50 stamps as `T_LesionStamp_##_A`.
+- [ ] **Step B2.3:** `M_Leaf` blends healthy leaf color with a per-leaflet lesion render target (`RT_LeafletLesions`, 512×512, UV space). `M_LesionStamp` draws a stamp into it at a UV center and radius (Draw Material to Render Target).
+- [ ] **Step B2.4:** `ALesionManager` creates one render target per leaflet that has lesions, loads a day from `lesion_schedule.json` (Python-shaped JSON parsed in C++) and stamps it. Radius in mm converts to UV with each leaflet's measured UV scale.
+- [ ] **Step B2.5:** Lesion-ID capture: stamps also write `lesion_id` into a second render target; a capture of that gives per-lesion pixel masks → GT boxes and `size_px`.
+- [ ] **Step B2.6:** Check: on a still frame, debug-draw GT boxes over the RGB capture; every visible lesion is boxed tightly; occluded lesions are not boxed. Screenshot in the log.
+- [ ] **Step B2.7:** Commit.
+
+### Task B3: Simulated D435if
+
+**Files:** `Camera/BP_D435Rig`; C++ `Source/GreenhouseSim/{Public,Private}/SimCameraRig.{h,cpp}`, `DepthNoise.{h,cpp}`; automation test `Source/GreenhouseSim/Private/Tests/SimCameraRigTest.cpp`
+
+**Interfaces:**
+- Produces: `ASimCameraRig` with RGB and depth `USceneCaptureComponent2D` sharing one transform (depth aligned to RGB). `CaptureFrame(int32 FrameId) -> FSimCapture` (`TArray<uint8> Rgb`, `TArray<uint16> DepthMm`, `FSimIntrinsics RgbK, DepthK`, `FTransform OpticalPose` in ROS world frame). Async readback (`FRHIGPUTextureReadback`). Settings from profile values: HFOV 69°, VFOV 42°, depth 848×480, noise on/off.
+- Produces: `SimFrame::UnrealToRos(const FTransform&) -> FTransform` conversion (cm → m, left-handed → REP 103, camera → optical frame).
+
+- [ ] **Step B3.1:** Write the `UnrealToRos` conversion and an automation test with known poses (Unreal +X forward 100 cm → ROS x = 1.0 m; Unreal +Y 100 cm (right) → ROS y = −1.0 m; camera looking along Unreal +X → optical z along ROS +x).
+- [ ] **Step B3.2:** Build `ASimCameraRig`: RGB capture (`SCS_FinalColorLDR`), depth capture (`SCS_SceneDepth`, converted to mm, `uint16`, 0 beyond 10 m).
+- [ ] **Step B3.3:** Depth noise model (D435-like: σ grows with z², random holes at grazing angles), switchable.
+- [ ] **Step B3.4:** Check: noise off, back-project the center pixel of a known leaflet → within 3 mm of the mesh point (log the number).
+- [ ] **Step B3.5:** Commit.
+
+### Task B4: Offline transfer check
+
+**Files:** `greenhouse-edge/tools/export_onnx.py`, `greenhouse-edge/tools/run_offline_detector.py`; frames come from an `ASimCameraRig` "save to disk" button writing `greenhouse-edge/samples/sim_frames/frame_000001.png` + `frame_000001.json` (GT).
+
+- [ ] **Step B4.1:** Put the D-FINE-N 640 weights in `greenhouse-edge/models/` (git-ignored; path set by `profile.data.detector_onnx`, default `models/dfine_n_640.onnx`). `export_onnx.py` → that path, static 640×640. B4 is the only task that needs the weights and the real PlantSeg data; skip it and continue with B5 if they are not there yet.
+- [ ] **Step B4.2:** Check the export: on 20 PlantSeg validation images, ONNX boxes match PyTorch boxes (IoU > 0.95 for matched boxes).
+- [ ] **Step B4.3:** Add the save-to-disk button to `ASimCameraRig`; save 20 frames with GT from `L_GreenhouseRow`.
+- [ ] **Step B4.4:** `run_offline_detector.py --frames samples/sim_frames --model models/dfine_n_640.onnx` (ONNX Runtime, CoreML provider, 2 tiles) prints small-lesion recall next to the real-data number. Log both. This is a first signal only; repeat on TensorRT in phase D.
+
+### Task B5: SimBridge plugin and lockstep
+
+**Files:**
+- Create: `Plugins/SimBridge/SimBridge.uplugin`; `Source/SimBridge/SimBridge.Build.cs`; `Source/SimBridge/Public/ProtocolMessages.h` (USTRUCTs mirroring `messages.py`, grouped in one header on purpose), `Public/ProtocolCodec.h`, `Private/ProtocolCodec.cpp`, `Public/SimBridgeSubsystem.h`, `Private/SimBridgeSubsystem.cpp`, `Private/Tests/ProtocolCodecTest.cpp`
+- Create: `Source/ThirdParty/zmq/{include,lib/Mac}/`, `Source/ThirdParty/zmq/zmq.Build.cs`; `Source/ThirdParty/msgpack/include/` (header-only msgpack-cxx 9.0)
+- Create: `greenhouse-edge/tools/write_protocol_golden.py`, `greenhouse-edge/tests/protocol/golden/*.bin`, `greenhouse-edge/tests/protocol/test_golden.py`
+- Modify: move `FDayStateMsg`/`FLesionGT` from B2 into `ProtocolMessages.h`
+
+**Interfaces:**
+- Consumes: `ASimCameraRig::CaptureFrame` (B3), `ALesionManager` (B2), profile endpoints.
+- Produces: `FProtocolCodec::Encode(const FFrameMsg&) -> TArray<TArray<uint8>>` (one overload per message) and `FProtocolCodec::Decode(const TArray<TArray<uint8>>&, FProtocolMessage& Out) -> bool` (`FProtocolMessage` = variant over the 7 structs; `false` + log on any check the Python decoder rejects). `USimBridgeSubsystem` (`UTickableWorldSubsystem`): binds sockets on world begin play, receive thread (`FRunnable`) queues decoded messages; `SendFrame(const FSimCapture&, const TArray<FLesionGT>&)`; lockstep wait for `AckMsg` with `ack_timeout_s`, resend on timeout; delegates `OnDetections`, `OnCommand`, `OnDayState`.
+
+- [ ] **Step B5.1:** Golden files: `write_protocol_golden.py` writes one encoded sample per message type to `tests/protocol/golden/<type>.bin` (parts length-prefixed); `test_golden.py` checks the files decode and equal a fresh encode (fails if the schema changes without regenerating).
+- [ ] **Step B5.2:** Package libzmq: copy `/opt/homebrew/lib/libzmq.5.dylib` to `ThirdParty/zmq/lib/Mac/`, `install_name_tool -id @rpath/libzmq.5.dylib`, headers + `zmq.hpp` (cppzmq) to `include/`. `zmq.Build.cs` adds the library and `RuntimeDependencies`. Copy msgpack-cxx headers. Check: `git check-attr filter` on the dylib prints `lfs`.
+- [ ] **Step B5.3:** Write `ProtocolMessages.h` and `ProtocolCodec`; automation test `SimBridge.Protocol.Golden` decodes every golden file and re-encodes it byte-identical. Run: Tools → Session Frontend → Automation → `SimBridge`. Expected: pass.
+- [ ] **Step B5.4:** `USimBridgeSubsystem` with sockets and receive thread; endpoints read from `Config/DefaultGame.ini` `[SimBridge]` (`SimToEdgeBind=tcp://*:5555`, `EdgeToSimBind=tcp://*:5556`, `AckTimeoutS=5.0`).
+- [ ] **Step B5.5:** Lockstep: each tick in Play, capture → send Frame + GT → wait for ack (game thread blocks up to the timeout, then resends and logs). Fixed time step 1/30 s.
+- [ ] **Step B5.6:** Debug overlay `UI/WBP_DebugOverlay` draws `DetectionsMsg` boxes on the camera view.
+- [ ] **Step B5.7:** Check with `uv run -m oracle_edge --profile dev_mac`: boxes appear in the editor in lockstep; the `frame` table in `runs/dev_mac/<ts>/run.sqlite` grows; kill and restart the oracle → the editor logs a timeout, resends, continues, does not hang.
+- [ ] **Step B5.8:** Ask a teammate on Windows/Linux to add `lib/Win64` / `lib/Linux` libzmq (or build it via vcpkg) and open the project. Log the result.
+- [ ] **Step B5.9:** Commit.
+
+### Task B6: Arm and spray
+
+**Files:** `Robot/SK_RobotArm`, `Robot/ABP_RobotArm` (Control Rig IK), `Robot/BP_SprayRobot`, `Robot/NS_Spray`; C++ `Source/GreenhouseSim/{Public,Private}/SprayRobot.{h,cpp}`
+
+**Interfaces:**
+- Consumes: `USimBridgeSubsystem::OnCommand` (B5), `ALesionManager` (B2).
+- Produces: `ASprayRobot::ExecuteCommand(const FCommandMsg&)`: moves the nozzle to `nozzle_target` (IK), sprays for `spray_duration_s` (Niagara + marks lesions inside the spray cone as sprayed), then sends `CommandResultMsg` with `hit_lesion_ids` = lesions whose stamp center lies within `r_spray` of the spray's hit point on the leaf (`ok=false`, `detail="unreachable"` when IK fails). Commands run in order; the next frame renders after the queue is empty.
+
+- [ ] **Step B6.1:** Arm. **Default: UR5e** (6-DoF, 850 mm reach), meshes from Universal Robots' `Universal_Robots_ROS2_Description` (BSD-3), converted to FBX. Robot values live in data asset `Core/DA_RobotConfig` (arm skeletal mesh, joint limits, base position, nozzle offset, spray cone angle); another arm means a new mesh and a new `DA_RobotConfig`, no code change. Import, rig with Control Rig IK to a nozzle socket.
+- [ ] **Step B6.2:** `NS_Spray` cone matching the nozzle; spray radius from the disease settings (`r_spray`).
+- [ ] **Step B6.3:** `ASprayRobot::ExecuteCommand` and `CommandResultMsg` reply.
+- [ ] **Step B6.4:** Scan route for one plant (camera on the wrist, a fixed list of scan poses in `BP_SprayRobot`).
+- [ ] **Step B6.5:** Check with the oracle: one plant scanned, every visible lesion sprayed once, `spray` has one row per lesion and each has `spray_hit` rows, no `ok=false`. Commit.
+
+### Task B7: Day loop
+
+- [ ] **Step B7.1:** `USimBridgeSubsystem::OnDayState` → `ALesionManager::ApplyDayState` before the next capture; frames carry the new `sim_day`.
+- [ ] **Step B7.2:** Run the oracle with `WorldModel` (real leaf registry, seed 0) for 14 days.
+- [ ] **Step B7.3:** Check: lesions appear, grow and spread in Unreal; sprayed lesions turn `controlled` (dried look) and stop growing; `run.sqlite` has 14 days of `lesion_day` and `leaf_day` rows.
+- [ ] **Step B7.4:** Run the same seed with `--no-spray` and compare with `uv run -m evaluator`. Log the AUDPC reduction (plumbing check, not a report number). Commit.
+
+### Task B8: Point-cloud export for re-ID
+
+**Files:** C++ `Source/GreenhouseSim/{Public,Private}/PointCloudExporter.{h,cpp}`; output `greenhouse-edge/runs/<profile>/<ts>/clouds/day_<NN>_plant_<N>.ply` (git-ignored)
+
+- [ ] **Step B8.1:** Sample points on leaflet meshes (area-weighted, N per plant), each with `plant_id`, `leaf_id` labels; write binary PLY.
+- [ ] **Step B8.2:** Check: load one PLY in Python (`uv run python -c ...` with numpy), per-leaf point counts match leaflet areas within 10 %. Commit. Tick Phase B.
+
+## Phase C: real edge app (outline; detail it in a new plan when Phase B is done)
+
+- [ ] Docker `ros:jazzy-ros-base` dev image without a platform pin; compose with `host-gateway`; profile `dev_mac_docker.yaml` with `host.docker.internal` endpoints.
+- [ ] `sim_camera_bridge` (protocol → realsense-ros topics), using `protocol.EdgeLink`.
+- [ ] `lesion_detector` with `onnx_cpu` / `onnx_remote` backends; replaces oracle detections.
+- [ ] `lesion_tracker`, `spray_planner`, `arm_executor`; replace oracle spraying.
+- [ ] Reuse `world_model`, `run_store` and `evaluator` unchanged; the ROS nodes write to the run store through one `run_recorder` node.
+- [ ] `reid_service` on workstation GPU; its cross-day matches stored in a new `leaf_match` table (run store schema v2).
+- [ ] Done when the full loop runs with the real detector and `world_model`, and Unreal is unchanged.
+
+## Phase D: move to target (outline)
+
+- [ ] Workstation: Linux/Windows libzmq, build the project there, `target.yaml`.
+- [ ] Jetson: JetPack 7.2, TensorRT engines; transfer check repeated on TensorRT.
+- [ ] Latency in real-time mode; season runs; demo video (Pixel Streaming optional).
+
+## Defaults (change later in settings)
+
+These were open questions. Each has a default so work is not blocked; change the setting, not the code. Review all of them before scored runs.
+
+| Question | Default | Where to change it |
+| --- | --- | --- |
+| Tomato plant assets | Placeholder plant: generated leaflets, 20 per plant, 80 cm tall (B1.1) | `Content/GreenhouseSim/Core/DA_PlantConfig` (mesh references, counts) |
+| Number of plants | 5 in dev, 10 in target | `scene.plants` in the profile; Unreal reads it through `DA_PlantConfig.PlantCount` |
+| PlantSeg dataset | `greenhouse-edge/data/plantseg/` (git-ignored); synthetic stamps until it is there | `data.plantseg_dir`, `data.lesion_stamps_dir` in the profile |
+| D-FINE-N weights | `greenhouse-edge/models/dfine_n_640.onnx` (git-ignored) | `data.detector_onnx` in the profile |
+| Arm model | UR5e, ROS 2 description meshes (BSD-3) | `Content/GreenhouseSim/Core/DA_RobotConfig` |
+| Disease parameters | `r_s` 0.5 mm/day, `d` 30 mm, `L` 4 days, `r_spray` 25 mm, `P` 0.15/day, efficacy 0.9, protection 7 days, max radius 8 mm, leaf death at 0.5 severity, 2 seed lesions per plant on day 0 (placeholders) | `greenhouse-edge/config/disease_settings.yaml` |
+| Season length and seeds | 30 days, seeds 0–4 (5 runs per policy) | `season.days`, `season.seeds` in the profile |
+| Oracle realism | No jitter, no dropout, 20 frames per day | `oracle.*` in the profile |
+| Spray standoff and duration | 0.15 m, 0.4 s | `oracle.spray_standoff_m`, `oracle.spray_duration_s` in the profile |
+| Lockstep timeout | 5 s | `link.ack_timeout_s` in the profile; `[SimBridge] AckTimeoutS` in `Config/DefaultGame.ini` |
+| Workstation OS | Linux (Ubuntu 24.04, same as the Jetson and ROS 2 Jazzy) | `target.yaml` (phase D); libzmq built for `lib/Linux` |
+| Leaf-ID method | Custom Stencil (≤ 255 leaflets) | Switch to ID-color capture only if B1.5 counts more (B1.6) |

@@ -1,0 +1,104 @@
+{
+  "description": "Sample per-day lesion states for the oracle edge, in DayStateMsg wire form. A day not listed reuses the last listed day. plant_id/leaf_id are placeholders until the plant scene (step B1) fixes the real IDs. Replaced by world_model in phase C.",
+  "days": [
+    {
+      "sim_day": 0,
+      "lesions": [
+        {
+          "lesion_id": 1,
+          "plant_id": 0,
+          "leaf_id": 3,
+          "uv": [
+            0.42,
+            0.55
+          ],
+          "radius_mm": 1.5,
+          "stage": "visible",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 2,
+          "plant_id": 1,
+          "leaf_id": 7,
+          "uv": [
+            0.3,
+            0.4
+          ],
+          "radius_mm": 0.0,
+          "stage": "latent",
+          "sprayed": false
+        }
+      ]
+    },
+    {
+      "sim_day": 1,
+      "lesions": [
+        {
+          "lesion_id": 1,
+          "plant_id": 0,
+          "leaf_id": 3,
+          "uv": [
+            0.42,
+            0.55
+          ],
+          "radius_mm": 2.0,
+          "stage": "visible",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 2,
+          "plant_id": 1,
+          "leaf_id": 7,
+          "uv": [
+            0.3,
+            0.4
+          ],
+          "radius_mm": 0.0,
+          "stage": "latent",
+          "sprayed": false
+        }
+      ]
+    },
+    {
+      "sim_day": 2,
+      "lesions": [
+        {
+          "lesion_id": 1,
+          "plant_id": 0,
+          "leaf_id": 3,
+          "uv": [
+            0.42,
+            0.55
+          ],
+          "radius_mm": 2.5,
+          "stage": "visible",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 2,
+          "plant_id": 1,
+          "leaf_id": 7,
+          "uv": [
+            0.3,
+            0.4
+          ],
+          "radius_mm": 1.0,
+          "stage": "visible",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 3,
+          "plant_id": 0,
+          "leaf_id": 4,
+          "uv": [
+            0.6,
+            0.35
+          ],
+          "radius_mm": 0.0,
+          "stage": "latent",
+          "sprayed": false
+        }
+      ]
+    }
+  ]
+}

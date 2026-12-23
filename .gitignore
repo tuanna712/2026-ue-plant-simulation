@@ -67,9 +67,9 @@ vcpkg_installed/
 Testing/
 .cache/
 
-# Agent-based files
+# Agent-based files (.claude/ plans, docs and skills are shared; personal settings are not)
 *.agent
-.claude/*
+.claude/settings.local.json
 
 # Python bytecode & native extensions
 __pycache__/
@@ -113,3 +113,28 @@ htmlcov/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Unreal Engine (generated per machine)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.xcworkspace
+*.xcodeproj
+*.VC.db
+*.opendb
+
+# Edge app outputs
+greenhouse-edge/runs/
+greenhouse-edge/models/
+
+# macOS / Windows / editors
+.DS_Store
+Thumbs.db
+.idea/
+
+# --- Re-include (must stay at the end) ---
+# Prebuilt third-party libraries for every platform (e.g. libzmq for SimBridge)
+!**/Source/ThirdParty/**/lib/**

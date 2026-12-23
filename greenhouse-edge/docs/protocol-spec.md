@@ -1,0 +1,75 @@
+# Sim ↔ edge protocol, schema version 1
+
+The contract between the Unreal `SimBridge` plugin and the edge app. The reference implementation is `py/protocol/`; SimBridge mirrors it in C++ with the same message names (`FFrameMsg` ↔ `FrameMsg`). Any change to a field name, type or meaning bumps `SCHEMA_VERSION` in `py/protocol/codec.py` and is made on both sides in the same change.
+
+## Sockets
+
+ZeroMQ. Unreal binds, the edge connects. Endpoints come from `config/profiles/<profile>.yaml`.
+
+| Port | Unreal | Edge | Messages |
+| --- | --- | --- | --- |
+| 5555 | PUSH (bind) | PULL (connect) | `frame`, `ground_truth`, `command_result` |
+| 5556 | PULL (bind) | PUSH (connect) | `day_state`, `ack`, `detections`, `command` |
+
+## Wire format
+
+Every message is a 4-part ZeroMQ multipart message:
+
+| Part | Content |
+| --- | --- |
+| 0 | Message type, ASCII (`frame`, `ground_truth`, ...) |
+| 1 | Header: msgpack map with string keys; always has `schema_version` (int) |
+| 2 | Blob 0: raw bytes, empty if unused |
+| 3 | Blob 1: raw bytes, empty if unused |
+
+- Images are row-major, no padding, top row first. RGB is `uint8`, 3 channels in R, G, B order. Depth is `uint16` little-endian, millimeters, 0 = no depth. Stencil is `uint8`.
+- Integers are msgpack ints, real numbers msgpack floats (float64), optional fields are `nil`.
+- The receiver rejects a message with a different `schema_version`, an unknown type, a part count other than 4, a missing field or a blob of the wrong size.
+
+## Conventions
+
+- World frame: ROS REP 103, right-handed, meters, x forward, y left, z up. SimBridge converts from Unreal (left-handed, centimeters) before sending and back on receive.
+- Pose: `{"position": [x, y, z], "orientation": [qx, qy, qz, qw]}`, unit quaternion.
+- Camera poses are the pose of the camera **optical** frame in the world: z forward, x right, y down.
+- Intrinsics: `{"width", "height", "fx", "fy", "cx", "cy"}`, pinhole, no distortion.
+- Box: `[x_min, y_min, x_max, y_max]` in pixels of the RGB image, origin at the top-left corner of the top-left pixel.
+- IDs (`frame_id`, `lesion_id`, `plant_id`, `leaf_id`, `command_id`) are non-negative ints. `leaf_id` equals the Custom Stencil value of the leaflet.
+
+## Messages
+
+### Sim → edge
+
+**`frame`**: one RGB-D capture.
+Header: `frame_id`, `sim_day`, `sim_time_s`, `rgb_intrinsics`, `depth_intrinsics`, `rgb_pose`, `depth_pose`.
+Blob 0: RGB, `rgb_intrinsics.height × width × 3` bytes. Blob 1: depth, `depth_intrinsics.height × width × 2` bytes.
+
+**`ground_truth`**: sent right after the `frame` with the same `frame_id`.
+Header: `frame_id`, `lesions` (list of `{lesion_id, plant_id, leaf_id, box, size_px}`, `size_px` = visible lesion area in RGB pixels), `stencil_shape` (`[h, w]` or `nil`).
+Blob 0: stencil if `stencil_shape` is set. Blob 1: empty.
+
+**`command_result`**: a `command` finished.
+Header: `command_id`, `ok` (bool), `detail` (string, empty on success).
+
+### Edge → sim
+
+**`day_state`**: all lesions at the start of a sim day. The edge owns the disease state (`config/lesion_schedule.json` in the oracle phase, `world_model` later). Unreal restamps the lesions, then captures frames with that `sim_day`. Lesions with stage `latent` are not stamped.
+Header: `sim_day`, `lesions` (list of `{lesion_id, plant_id, leaf_id, uv: [u, v] in 0..1, radius_mm, stage: "latent" | "visible", sprayed}`).
+
+**`ack`**: lockstep. Unreal renders frame N+1 only after `ack` with `frame_id = N`. If none arrives within `link.ack_timeout_s`, Unreal logs it and resends frame N.
+Header: `frame_id`.
+
+**`detections`**: detector output, drawn on the debug overlay.
+Header: `frame_id`, `detections` (list of `{box, score, label}`).
+
+**`command`**: move the arm and/or nozzle, optionally spray. Unreal executes commands in order and answers each with `command_result`.
+Header: `command_id`, `arm_target` (pose or `nil`), `nozzle_target` (pose or `nil`), `spray` (bool), `spray_duration_s` (> 0 when `spray` is true).
+
+## Order
+
+Start of each sim day: edge → `day_state`; Unreal restamps and starts capturing that day.
+
+Within one frame:
+
+1. Sim → `frame` N, then `ground_truth` N.
+2. Edge → `detections` N, any `command`s, then `ack` N.
+3. Sim executes the commands (sending `command_result`s) and then renders frame N+1.

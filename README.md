@@ -1,47 +1,89 @@
-# Greenhouse-edge
+# Greenhouse spraying robot: simulation and edge app
 
-Edge app, disease model and evaluation for the COMP5030 greenhouse spraying robot. The robot detects tomato leaf lesions from a wrist RGB-D camera, sprays them, and re-finds the same leaves days later to check the result. It runs against a UE5 simulation or a real RealSense D435if on a Jetson Orin NX.
+Simulation, edge app, disease model and evaluation for the COMP5030 greenhouse spraying robot. The robot detects tomato leaf lesions from a wrist RGB-D camera, sprays them, and re-finds the same leaves days later to check the result. The edge app runs against a UE5 simulation or a real RealSense D435if on a Jetson Orin NX.
 
 Team: Thong Vu Minh, Quynh-Hoa N. Dam, Nguyen Anh Tuan (VinUniversity, COMP5030 Computer Vision).
 
-## Components
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `greenhouse-sim/` | Unreal Engine 5.9 project (desktop app): greenhouse scene, plants, lesions, simulated D435if, robot arm, `SimBridge` plugin |
+| `greenhouse-edge/` | Python 3.12 (uv), later ROS 2 Jazzy: protocol, edge app, disease model, evaluator |
+| `.claude/plan/` | Build plans (`yymmdd-hhmm-<topic>.md`) |
+| `.claude/skills/project-structure/` | Folder layout and naming rules; read before adding files |
+
+## Status
+
+The simulator is built first ([sim-first plan](.claude/plan/261223-2328-sim-first-plan.md)). Until the real edge app exists, `greenhouse-edge/` holds only:
+
+- `py/protocol`: the message schema shared with `SimBridge` (the contract between sim and edge).
+- `py/oracle_edge`: a sample edge app that answers each frame with ground-truth boxes and sprays each lesion once. Numbers from oracle runs test the plumbing only.
+- `py/fake_sim`: sends saved frames, to test the edge side without Unreal.
+
+## Components (planned)
 
 | Path | What it does |
 | --- | --- |
-| `ros_ws/src/sim_camera_bridge` | Receives frames from Unreal over ZeroMQ and publishes them on realsense-ros topics |
-| `ros_ws/src/lesion_detector` | D-FINE-N 640 + 2 tiles; backends `tensorrt`, `onnx_cpu`, `onnx_remote` |
-| `ros_ws/src/lesion_tracker` | Links detections across frames into 3D lesion tracks |
-| `ros_ws/src/spray_planner` | One spray per lesion track, skips lesions already sprayed |
-| `ros_ws/src/arm_executor` | Scan poses and nozzle aim, sent back to the sim |
-| `py/world_model` | Disease spread rules (spread, latent period, spray protection), no ROS |
-| `py/reid_service` | Leaf segmentation and cross-day matching on point clouds |
-| `py/evaluator` | Detection recall by lesion size and the season criteria per policy |
-| `py/protocol` | Message schema shared with the Unreal `SimBridge` plugin |
-| `config/profiles` | `dev_mac.yaml` (laptop) and `target.yaml` (workstation + Jetson) |
+| `greenhouse-sim/Plugins/SimBridge` | ZeroMQ link to the edge app, camera capture, ground-truth export, arm and spray commands |
+| `greenhouse-edge/ros_ws/src/sim_camera_bridge` | Receives frames from Unreal over ZeroMQ and publishes them on realsense-ros topics |
+| `greenhouse-edge/ros_ws/src/lesion_detector` | D-FINE-N 640 + 2 tiles; backends `tensorrt`, `onnx_cpu`, `onnx_remote` |
+| `greenhouse-edge/ros_ws/src/lesion_tracker` | Links detections across frames into 3D lesion tracks |
+| `greenhouse-edge/ros_ws/src/spray_planner` | One spray per lesion track, skips lesions already sprayed |
+| `greenhouse-edge/ros_ws/src/arm_executor` | Scan poses and nozzle aim, sent back to the sim |
+| `greenhouse-edge/py/world_model` | Disease simulation: seeding, growth, spread, spray effect, day by day; runs with Unreal or headless |
+| `greenhouse-edge/py/run_store` | SQLite run database (one `run.sqlite` per run) |
+| `greenhouse-edge/py/reid_service` | Leaf segmentation and cross-day matching on point clouds |
+| `greenhouse-edge/py/evaluator` | Detection recall by lesion size and the season criteria per policy |
+| `greenhouse-edge/config/profiles` | `dev_mac.yaml` (laptop) and `target.yaml` (workstation + Jetson) |
 
-## Quick start (dev mode, macOS on Apple Silicon)
+## Requirements
 
-Needs Docker, [uv](https://docs.astral.sh/uv/) and the Unreal project open in UE 5.8.
+- Unreal Engine **5.9** (same 5.9.x hotfix for everyone) from the Epic Games Launcher.
+- C++ toolchain for your OS:
+  - macOS: Xcode 26.1.1 (Xcode 26.4 is not compatible).
+  - Windows: Visual Studio 2022 with the "Game development with C++" workload.
+  - Linux: Epic's clang cross-toolchain for 5.9.
+- [Git LFS](https://git-lfs.com/) (`git lfs install` once) and [uv](https://docs.astral.sh/uv/).
+- Docker, only for the ROS 2 edge app later.
 
-```bash
-# edge app (ROS 2 Jazzy, linux/arm64 container)
-docker compose -f docker/compose.dev.yaml up
-
-# optional: CoreML detector helper on the host
-uv run py/detector_server.py --profile dev_mac
-
-# then press Play in Unreal on the GreenhouseRow map
-```
-
-Without Unreal, replay saved frames with the fake sim:
+## Quick start (oracle phase)
 
 ```bash
-uv run py/fake_sim.py --frames samples/frames/ --profile dev_mac
+git clone <repo> && cd <repo> && git lfs pull
+
+# terminal 1: sample edge app
+cd greenhouse-edge && uv run -m oracle_edge --profile dev_mac
+
+# Unreal: open greenhouse-sim/GreenhouseSim.uproject (it compiles SimBridge on first open),
+# then press Play on the L_GreenhouseRow map
 ```
+
+Without Unreal, test the edge side with the fake sim:
+
+```bash
+cd greenhouse-edge && uv run -m fake_sim --frames samples/frames/ --profile dev_mac
+```
+
+Later, the ROS 2 edge app replaces the oracle with the same protocol:
+
+```bash
+cd greenhouse-edge && docker compose -f docker/compose.dev.yaml up
+```
+
+## Working on Windows or Linux
+
+The project is developed on macOS but opens on any OS that UE 5.9 supports.
+
+- Unreal assets are platform-independent. C++ is compiled on each machine: right-click `GreenhouseSim.uproject` → "Generate Project Files" (or open the `.uproject` directly). Never commit `Binaries/`, `Intermediate/`, `Saved/` or generated `.sln`/`.xcworkspace` files.
+- `SimBridge` links libzmq from `Plugins/SimBridge/Source/ThirdParty/zmq/lib/<Mac|Win64|Linux>/`. These libraries are committed on purpose.
+- Packaged builds are made on the OS they are for.
+- First open compiles shaders for your machine and takes a while.
+- Renders differ slightly between machines (hardware ray tracing on NVIDIA, software Lumen on Mac). Score report numbers on one agreed machine.
 
 ## Target mode (Jetson Orin NX)
 
-JetPack 7.2, ROS 2 Jazzy, TensorRT FP16 engines in `models/`.
+JetPack 7.2, ROS 2 Jazzy, TensorRT FP16 engines in `greenhouse-edge/models/`.
 
 ```bash
 PROFILE=target ros2 launch sim_camera_bridge target.launch.py
@@ -52,14 +94,16 @@ For the real camera, launch `realsense2_camera` instead of `sim_camera_bridge`; 
 ## Tests and scoring
 
 ```bash
-uv run pytest                          # world_model, evaluator, protocol
-uv run -m evaluator runs/<run_id>      # score a run
+cd greenhouse-edge
+uv run pytest                          # protocol, oracle_edge, world_model, evaluator
+uv run -m evaluator runs/<profile>/<timestamp>
 ```
 
-Runs write `frames.jsonl`, `gt.jsonl`, `detections.jsonl` and `sprays.jsonl` to `runs/<profile>/<timestamp>/`.
+Each run writes one SQLite database, `greenhouse-edge/runs/<profile>/<timestamp>/run.sqlite`: frames, ground truth, detections, sprays and the daily disease state of every lesion and leaf. The evaluator compares runs (AUDPC, severity, lesions controlled, spray use).
 
 ## Notes
 
 - Latency numbers only count from the Jetson with TensorRT. Dev mode is for logic, not timing.
 - Lesion stamp textures come from the PlantSeg **training** split only (`tools/make_lesion_stamps.py`).
-- Disease settings (r_s, d, L, r_spray, P) live in `config/disease_settings.yaml` and are fixed before scored runs.
+- Disease settings (r_s, d, L, r_spray, P) live in `greenhouse-edge/config/disease_settings.yaml` and are fixed before scored runs.
+- Folder and file names follow [.claude/skills/project-structure/SKILL.md](.claude/skills/project-structure/SKILL.md).
