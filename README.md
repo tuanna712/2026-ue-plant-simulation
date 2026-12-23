@@ -19,7 +19,7 @@ The simulator is built first ([sim-first plan](.claude/plan/261223-2328-sim-firs
 
 - `py/protocol`: the message schema shared with `SimBridge` (the contract between sim and edge).
 - `py/oracle_edge`: a sample edge app that answers each frame with ground-truth boxes and sprays each lesion once. Numbers from oracle runs test the plumbing only.
-- `py/fake_sim`: sends saved frames, to test the edge side without Unreal.
+- `py/fake_sim`: plays Unreal's side of the protocol with synthetic frames (or saved PNG frames), to test the edge side without Unreal.
 
 ## Components (planned)
 
@@ -59,11 +59,15 @@ cd greenhouse-edge && uv run -m oracle_edge --profile dev_mac
 # then press Play on the L_GreenhouseRow map
 ```
 
-Without Unreal, test the edge side with the fake sim:
+Without Unreal, test the edge side with the fake sim (terminal 2, while the oracle runs in terminal 1):
 
 ```bash
-cd greenhouse-edge && uv run -m fake_sim --frames samples/frames/ --profile dev_mac
+cd greenhouse-edge && uv run -m fake_sim --profile dev_mac --frames-count 100
+# or saved frames: --frames samples/sim_frames/   (frame_000001.png + frame_000001.json)
+sqlite3 runs/dev_mac/<timestamp>/run.sqlite 'select * from day_summary'
 ```
+
+Stop either process with Ctrl+C; the run database is closed cleanly.
 
 Later, the ROS 2 edge app replaces the oracle with the same protocol:
 
@@ -95,7 +99,7 @@ For the real camera, launch `realsense2_camera` instead of `sim_camera_bridge`; 
 
 ```bash
 cd greenhouse-edge
-uv run pytest                          # protocol, oracle_edge, world_model, evaluator
+uv run pytest                          # protocol, profiles, oracle_edge, run_store, fake_sim (+ world_model, evaluator)
 uv run -m evaluator runs/<profile>/<timestamp>
 ```
 

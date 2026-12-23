@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.7.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A5.1.
 
 ## Progress log
 
@@ -36,6 +36,7 @@
 | 2026-12-24 | A4.4 | Aiming (back-projection, depth patch, standoff) and oracle policy; ack now after all command results (spec Order updated); depth-aligned-to-RGB convention in spec; 79 tests pass |
 | 2026-12-24 | A4.5 | SQLite run store: 11 tables + day_summary/plant_day views, greedy IoU matching, read-only open; schema.sql ships in the wheel; 90 tests pass |
 | 2026-12-24 | A4.6 | Oracle app + CLI; Ctrl+C and SIGTERM stop cleanly (exit 0, database closed); results for unknown commands ignored by the store; 92 tests pass |
+| 2026-12-24 | A4.7 | Fake sim (synthetic + PNG frames) and 12 end-to-end tests over real sockets, stable over 6 runs; CLI check on ports 5555/5556: 100/100 acked, 2 sprays with hits; 104 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -54,7 +55,7 @@
   - [x] Task A4.4 Oracle policy
   - [x] Task A4.5 Run store (SQLite)
   - [x] Task A4.6 Oracle edge process
-  - [ ] Task A4.7 Fake sim and end-to-end test
+  - [x] Task A4.7 Fake sim and end-to-end test
   - [ ] Task A5.1 World model
   - [ ] Task A5.2 Headless season runner
   - [ ] Task A5.3 Evaluator
@@ -88,7 +89,7 @@
 
 ## Review Focus
 
-1. **Edge restarts mid-run.** Killing and restarting `oracle_edge` must not hang the sim: the sim resends the unacked frame after `ack_timeout_s` and the new oracle continues. Tested in A4.7 (`test_oracle_restart_recovers`) and checked by hand in B5.
+1. **Edge restarts mid-run.** Killing and restarting `oracle_edge` must not hang the sim: the sim resends the unacked frame after `ack_timeout_s` and the new oracle continues. Tested in A4.7 (`test_oracle_restart_recovers`, `test_unacked_frame_is_resent_after_edge_crash`) and checked by hand in B5.
 2. **Duplicate or out-of-order frames.** A resent frame must not cause a second spray of the same lesion. Tested in A4.4 (`test_resent_frame_does_not_spray_twice`).
 3. **Lesion on a pixel with no depth (0 mm).** The oracle must skip aiming for it (log, no command) instead of aiming at the camera origin. Tested in A4.4 (`test_lesion_without_depth_is_not_aimed`).
 4. **More than 255 leaflets.** Custom Stencil is 8-bit, so `leaf_id` 1..255 only. B1 checks the count; with more leaflets, switch the leaf-ID capture to an ID-color render target (B1 step 1.6).
@@ -311,13 +312,13 @@ Pure logic, no sockets.
   - `app.run(profile: Profile, num_frames: int, frames_dir: Path | None = None, stop: threading.Event | None = None) -> FakeSimResult`: binds via `bind_endpoint`; waits for the first `DayStateMsg`; per frame sends Frame + GT, waits for `AckMsg(frame_id)` up to `ack_timeout_s`, resends on timeout; answers each `CommandMsg` with `CommandResultMsg(ok=True, hit_lesion_ids=...)`, hitting the visible lesions within `r_spray` of the aimed point (same flat-depth geometry as `synthetic_pair`); applies `DayStateMsg` to the next frames.
   - CLI: `uv run -m fake_sim --profile dev_mac --frames-count 100 [--frames DIR]`
 
-- [ ] **Step 1:** Write `test_frames.py`: `test_synthetic_pair_shapes_match_intrinsics`, `test_gt_box_covers_brown_pixels`, `test_latent_lesions_not_drawn`.
-- [ ] **Step 2:** Write `test_end_to_end.py` (profile from `load_profile("dev_mac")` with endpoints replaced by free localhost ports, `ack_timeout_s=0.5`, `logs_dir=tmp_path`, oracle in a thread): `test_hundred_frames_acked_in_order` (`acked == list(range(100))`, `resends == 0`), `test_run_store_written` (`run.sqlite` has 100 `frame` rows), `test_each_visible_lesion_sprayed_once` (`spray.target_lesion_id` unique, every spray has ≥ 1 `spray_hit`), `test_days_advance` (`day_states` starts `[0, 1, 2, ...]`), `test_oracle_restart_recovers` (stop the oracle after frame 30, start a new one; all 100 frames acked, `resends >= 1`).
-- [ ] **Step 3:** Run, expect import errors.
-- [ ] **Step 4:** Implement `frames.py`, `app.py`, `__main__.py`.
-- [ ] **Step 5:** `uv run pytest -q`. Expected: all pass, end-to-end under 30 s.
-- [ ] **Step 6:** By hand, two terminals: `uv run -m oracle_edge --profile dev_mac` and `uv run -m fake_sim --profile dev_mac --frames-count 100`. Expected: fake sim prints 100 acks; `sqlite3 runs/dev_mac/<ts>/run.sqlite 'select count(*) from frame'` prints 100.
-- [ ] **Step 7:** Update README quick start if commands changed. Commit `feat(edge): fake sim and end-to-end test`.
+- [x] **Step 1:** Write `test_frames.py`: `test_synthetic_pair_shapes_match_intrinsics`, `test_gt_box_covers_brown_pixels`, `test_latent_lesions_not_drawn`.
+- [x] **Step 2:** Write `test_end_to_end.py` (profile from `load_profile("dev_mac")` with endpoints replaced by free localhost ports, `ack_timeout_s=0.5`, `logs_dir=tmp_path`, oracle in a thread): `test_hundred_frames_acked_in_order` (`acked == list(range(100))`, `resends == 0`), `test_run_store_written` (`run.sqlite` has 100 `frame` rows), `test_each_visible_lesion_sprayed_once` (`spray.target_lesion_id` unique, every spray has ≥ 1 `spray_hit`), `test_days_advance` (`day_states` starts `[0, 1, 2, ...]`), `test_oracle_restart_recovers` (stop the oracle after frame 30, start a new one; all 100 frames acked, the day resets to 0), `test_unacked_frame_is_resent_after_edge_crash` (an edge that dies holding frame 0: the sim resends after `ack_timeout_s`, `resends >= 1`). **Changed during implementation:** a clean stop between frames needs no resend, so the resend check moved to its own crash test.
+- [x] **Step 3:** Run, expect import errors.
+- [x] **Step 4:** Implement `frames.py`, `app.py`, `__main__.py`.
+- [x] **Step 5:** `uv run pytest -q`. Expected: all pass, end-to-end under 30 s.
+- [x] **Step 6:** By hand, two terminals: `uv run -m oracle_edge --profile dev_mac` and `uv run -m fake_sim --profile dev_mac --frames-count 100`. Expected: fake sim prints 100 acks; `sqlite3 runs/dev_mac/<ts>/run.sqlite 'select count(*) from frame'` prints 100.
+- [x] **Step 7:** Update README quick start if commands changed. Commit `feat(edge): fake sim and end-to-end test`.
 
 ### Task A5.1: World model
 

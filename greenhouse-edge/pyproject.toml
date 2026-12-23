@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "msgpack>=1.0",
     "numpy>=2.0",
+    "pillow>=11.0",
     "pyyaml>=6.0",
     "pyzmq>=26.0",
 ]
@@ -21,7 +22,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 # Each folder under py/ is a top-level package (import protocol, import oracle_edge, ...).
-packages = ["py/protocol", "py/profiles", "py/oracle_edge", "py/run_store"]
+packages = ["py/protocol", "py/profiles", "py/oracle_edge", "py/run_store", "py/fake_sim"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
