@@ -87,12 +87,14 @@ def test_ground_truth_round_trip_without_stencil():
         DayStateMsg(
             4,
             (
-                LesionState(1, 0, 12, (0.25, 0.75), 3.5, LesionStage.VISIBLE, False),
+                LesionState(1, 0, 12, (0.25, 0.75), 3.5, LesionStage.ACTIVE, False),
                 LesionState(2, 1, 40, (0.5, 0.5), 0.0, LesionStage.LATENT, True),
+                LesionState(3, 1, 41, (0.1, 0.9), 6.0, LesionStage.CONTROLLED, True),
             ),
         ),
         DayStateMsg(0),
         CommandResultMsg(5, ok=False, detail="target out of reach"),
+        CommandResultMsg(6, ok=True, hit_lesion_ids=(3, 7)),
         AckMsg(123456789),
         DetectionsMsg(7, (Detection(Box(1.0, 2.0, 3.0, 4.0), 0.875, "lesion"),)),
         DetectionsMsg(8),
@@ -221,4 +223,25 @@ def test_box_rejects_inverted_corners():
 
 def test_lesion_uv_must_be_in_unit_square():
     with pytest.raises(ValueError, match="uv"):
-        LesionState(1, 0, 1, (1.5, 0.5), 1.0, LesionStage.VISIBLE, False)
+        LesionState(1, 0, 1, (1.5, 0.5), 1.0, LesionStage.ACTIVE, False)
+
+
+def test_lesion_stages_are_latent_active_controlled():
+    assert [stage.value for stage in LesionStage] == ["latent", "active", "controlled"]
+
+
+def test_unknown_lesion_stage_is_rejected():
+    parts = encode(DayStateMsg(1, (LesionState(1, 0, 1, (0.5, 0.5), 1.0, LesionStage.ACTIVE, False),)))
+    header = msgpack.unpackb(parts[1], raw=False)
+    header["lesions"][0]["stage"] = "visible"
+    parts[1] = msgpack.packb(header)
+    with pytest.raises(ProtocolError, match="stage|visible"):
+        decode(parts)
+
+
+def test_command_result_hits_default_to_empty():
+    assert round_trip(CommandResultMsg(1, ok=True)).hit_lesion_ids == ()
+
+
+def test_schema_version_is_2():
+    assert SCHEMA_VERSION == 2

@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Task A1, step A1.2 (pin Xcode, turn off auto updates), then Task A2b (create the Unreal project).
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python work in parallel: Task A4.1.
 
 ## Progress log
 
@@ -28,6 +28,8 @@
 | 2026-12-23 | A2, A3 | `greenhouse-edge/` scaffold, `.gitattributes`, protocol package (7 messages), 28 tests passing, `protocol-spec.md`. `DayStateMsg` moved to edge → sim, `CommandResultMsg` added |
 | 2026-12-24 | A1 | UE 5.9.0 installed with Engine Source at `/Users/Shared/Epic Games/UE_5.9` |
 | 2026-12-24 | Task 0 | `git lfs install`; 28 tests pass; groundwork committed on branch `sim-first` |
+| 2026-12-24 | A1.2, A2b | Xcode 26.1.1 pinned. Project created and renamed to `greenhouse-sim/` (no Starter Content option in the 5.9 dialog; none added). Render settings set in `DefaultEngine.ini`. Command-line build of `GreenhouseSimEditor` succeeds. `.gitignore`: keep `greenhouse-sim/Build/`, ignore `Content/Developers/` |
+| 2026-12-24 | A3b | Protocol v2: `hit_lesion_ids`, stages latent/active/controlled, `SCHEMA_VERSION = 2`; 33 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -39,7 +41,7 @@
   - [x] Task A2 Edge repo scaffold
   - [x] Task A3 Protocol package
   - [ ] Task A2b Create the Unreal project
-  - [ ] Task A3b Protocol v2 (spray hits, lesion stages)
+  - [x] Task A3b Protocol v2 (spray hits, lesion stages)
   - [ ] Task A4.1 Profile loader
   - [ ] Task A4.2 ZeroMQ transport
   - [ ] Task A4.3 Lesion schedule (replay source)
@@ -108,7 +110,7 @@
 ### Task A1: Machine and UE smoke test
 
 - [x] **Step A1.1:** Install UE 5.9 with Engine Source (done 2026-12-24; 5.9.0, changelist 61469031).
-- [ ] **Step A1.2:** Turn off automatic macOS and App Store updates (System Settings → General → Software Update → Automatic Updates). Pin Xcode: `brew install xcodesorg/made/xcodes && xcodes select 26.1.1`; `xcodebuild -version` prints `Xcode 26.1.1`.
+- [x] **Step A1.2:** Turn off automatic macOS and App Store updates (System Settings → General → Software Update → Automatic Updates). Pin Xcode: `brew install xcodesorg/made/xcodes && xcodes select 26.1.1`; `xcodebuild -version` prints `Xcode 26.1.1`.
 - [ ] **Step A1.3:** In the Epic Games Launcher → UE 5.9 → Options, confirm "Editor symbols for debugging" is installed (needed to debug SimBridge).
 - [ ] **Step A1.4:** The smoke test is the project created in Task A2b (steps A2b.4–A2b.6). Tick this task when those pass.
 
@@ -135,10 +137,10 @@
 **Interfaces:**
 - Produces: `CommandResultMsg(command_id: int, ok: bool, detail: str = "", hit_lesion_ids: tuple[int, ...] = ())`; `LesionStage` = `LATENT "latent"`, `ACTIVE "active"`, `CONTROLLED "controlled"` (`VISIBLE` removed).
 
-- [ ] **Step 1:** Update tests: `CommandResultMsg` round trip with `hit_lesion_ids=(3, 7)`; `LesionState` with each of the three stages; unknown stage `"visible"` → `ProtocolError`.
-- [ ] **Step 2:** Run, expect failures.
-- [ ] **Step 3:** Implement; bump `SCHEMA_VERSION` to 2; update the spec (stages, `hit_lesion_ids`, "Unreal fills `hit_lesion_ids` with lesions inside the spray footprint").
-- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass. Commit `feat(protocol): v2 spray hits and lesion stages`.
+- [x] **Step 1:** Update tests: `CommandResultMsg` round trip with `hit_lesion_ids=(3, 7)`; `LesionState` with each of the three stages; unknown stage `"visible"` → `ProtocolError`.
+- [x] **Step 2:** Run, expect failures.
+- [x] **Step 3:** Implement; bump `SCHEMA_VERSION` to 2; update the spec (stages, `hit_lesion_ids`, "Unreal fills `hit_lesion_ids` with lesions inside the spray footprint").
+- [x] **Step 4:** `uv run pytest -q`. Expected: all pass. Commit `feat(protocol): v2 spray hits and lesion stages`.
 
 ### Task A2b: Create the Unreal project
 
@@ -147,13 +149,13 @@
 - Create: `greenhouse-sim/Content/GreenhouseSim/{Core,Plants,Lesions,Robot,Camera,UI,Maps}/`
 - Create: `greenhouse-sim/Content/GreenhouseSim/Maps/L_Sandbox.umap`
 
-- [ ] **Step A2b.1:** In the launcher, Launch UE 5.9 → Games → **Blank**, **C++**, Desktop, Maximum quality, Starter Content **off**, Raytracing off. Location: the repo root; name: `GreenhouseSim`. Create.
-- [ ] **Step A2b.2:** Close the editor and Xcode. Rename the folder `GreenhouseSim/` to `greenhouse-sim/` (`git mv` is not needed, it is untracked). Delete the generated `GreenhouseSim.xcworkspace` (ignored anyway). Reopen by double-clicking `greenhouse-sim/GreenhouseSim.uproject`; accept the rebuild prompt.
+- [x] **Step A2b.1:** In the launcher, Launch UE 5.9 → Games → **Blank**, **C++**, Desktop, Maximum quality, Starter Content **off** (the 5.9 dialog may not show this option; check that `Content/` has no `StarterContent/`), Raytracing off. Location: the repo root; name: `GreenhouseSim`. Create.
+- [x] **Step A2b.2:** Close the editor and Xcode. Rename the folder `GreenhouseSim/` to `greenhouse-sim/` (`git mv` is not needed, it is untracked). Delete the generated `GreenhouseSim.xcworkspace` (ignored anyway). Reopen by double-clicking `greenhouse-sim/GreenhouseSim.uproject`; accept the rebuild prompt.
 - [ ] **Step A2b.3:** Project Settings:
-  - Rendering → Postprocessing → **Custom Depth-Stencil Pass = Enabled with Stencil**.
-  - Rendering → Lumen: Global Illumination and Reflections = Lumen; **Use Hardware Ray Tracing when available = off** (writes `r.Lumen.HardwareRayTracing=0`).
-  - Maps & Modes → Editor Startup Map and Game Default Map = `L_Sandbox` (after step A2b.5).
-  - Editor Preferences → Loading & Saving → Auto Save off (avoids surprise binary commits).
+  - [x] Rendering → Postprocessing → **Custom Depth-Stencil Pass = Enabled with Stencil** (`r.CustomDepth=3` in `DefaultEngine.ini`).
+  - [x] Rendering → Lumen: Global Illumination and Reflections = Lumen; **Use Hardware Ray Tracing when available = off** (`r.Lumen.HardwareRayTracing=False`, and `r.RayTracing=False`).
+  - [ ] Maps & Modes → Editor Startup Map and Game Default Map = `L_Sandbox` (after step A2b.5).
+  - [ ] Editor Preferences → Loading & Saving → Auto Save off (avoids surprise binary commits).
 - [ ] **Step A2b.4:** In the Content Browser create the folders `Content/GreenhouseSim/{Core,Plants,Lesions,Robot,Camera,UI,Maps}`.
 - [ ] **Step A2b.5:** Create level `L_Sandbox` (Basic template) in `Maps/`. Add a Nanite-enabled mesh (any engine cube with Nanite on) and a SceneCapture2D writing to a new render target `RT_SmokeTest` in `Camera/`.
 - [ ] **Step A2b.6:** Smoke test. Expected: C++ project builds in the editor (Tools → Refresh/Compile, or Live Coding Ctrl+Alt+F11); Play In Editor runs 10 minutes without a crash; `RT_SmokeTest` shows the scene. If the editor crashes: launch with `-BindlessOff`, delete `greenhouse-sim/DerivedDataCache/`, and log it.

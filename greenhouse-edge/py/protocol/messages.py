@@ -180,7 +180,8 @@ class GroundTruthMsg:
 
 class LesionStage(StrEnum):
     LATENT = "latent"  # infected, not visible yet (not stamped)
-    VISIBLE = "visible"  # stamped on the leaf, grows with radius_mm
+    ACTIVE = "active"  # stamped, grows with radius_mm and can spread
+    CONTROLLED = "controlled"  # sprayed and effective: stamped as dried, no growth, no spread
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,23 +248,36 @@ class DayStateMsg:
 
 @dataclass(frozen=True, slots=True)
 class CommandResultMsg:
-    """Unreal reports that a CommandMsg finished (or failed)."""
+    """Unreal reports that a CommandMsg finished (or failed).
+
+    hit_lesion_ids: lesions inside the spray footprint. Only Unreal has the
+    geometry to know this; world_model applies the spray effect to them.
+    """
 
     TYPE: ClassVar[str] = "command_result"
 
     command_id: int
     ok: bool
     detail: str = ""
+    hit_lesion_ids: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "hit_lesion_ids", tuple(int(i) for i in self.hit_lesion_ids))
 
     def to_header(self) -> Header:
-        return {"command_id": self.command_id, "ok": self.ok, "detail": self.detail}
+        return {
+            "command_id": self.command_id,
+            "ok": self.ok,
+            "detail": self.detail,
+            "hit_lesion_ids": list(self.hit_lesion_ids),
+        }
 
     def to_blobs(self) -> Blobs:
         return EMPTY_BLOBS
 
     @classmethod
     def from_wire(cls, h: Header, blobs: Blobs) -> CommandResultMsg:
-        return cls(int(h["command_id"]), bool(h["ok"]), str(h["detail"]))
+        return cls(int(h["command_id"]), bool(h["ok"]), str(h["detail"]), tuple(h["hit_lesion_ids"]))
 
 
 # --------------------------------------------------------------------------- edge -> sim

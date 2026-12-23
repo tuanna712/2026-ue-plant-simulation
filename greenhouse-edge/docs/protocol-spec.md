@@ -1,4 +1,4 @@
-# Sim ↔ edge protocol, schema version 1
+# Sim ↔ edge protocol, schema version 2
 
 The contract between the Unreal `SimBridge` plugin and the edge app. The reference implementation is `py/protocol/`; SimBridge mirrors it in C++ with the same message names (`FFrameMsg` ↔ `FrameMsg`). Any change to a field name, type or meaning bumps `SCHEMA_VERSION` in `py/protocol/codec.py` and is made on both sides in the same change.
 
@@ -48,12 +48,12 @@ Header: `frame_id`, `lesions` (list of `{lesion_id, plant_id, leaf_id, box, size
 Blob 0: stencil if `stencil_shape` is set. Blob 1: empty.
 
 **`command_result`**: a `command` finished.
-Header: `command_id`, `ok` (bool), `detail` (string, empty on success).
+Header: `command_id`, `ok` (bool), `detail` (string, empty on success), `hit_lesion_ids` (list of int). Unreal fills `hit_lesion_ids` with the lesions inside the spray footprint (stamp center within `r_spray` of the spray's hit point on the leaf); empty if nothing was sprayed or nothing was hit. `world_model` applies the spray effect only to these lesions.
 
 ### Edge → sim
 
-**`day_state`**: all lesions at the start of a sim day. The edge owns the disease state (`config/lesion_schedule.json` in the oracle phase, `world_model` later). Unreal restamps the lesions, then captures frames with that `sim_day`. Lesions with stage `latent` are not stamped.
-Header: `sim_day`, `lesions` (list of `{lesion_id, plant_id, leaf_id, uv: [u, v] in 0..1, radius_mm, stage: "latent" | "visible", sprayed}`).
+**`day_state`**: all lesions at the start of a sim day. The edge owns the disease state (`config/lesion_schedule.json` in the oracle phase, `world_model` later). Unreal restamps the lesions, then captures frames with that `sim_day`. Stages: `latent` is not stamped; `active` is stamped and grows; `controlled` (sprayed and effective) is stamped with a dried look and does not grow.
+Header: `sim_day`, `lesions` (list of `{lesion_id, plant_id, leaf_id, uv: [u, v] in 0..1, radius_mm, stage: "latent" | "active" | "controlled", sprayed}`).
 
 **`ack`**: lockstep. Unreal renders frame N+1 only after `ack` with `frame_id = N`. If none arrives within `link.ack_timeout_s`, Unreal logs it and resends frame N.
 Header: `frame_id`.
@@ -73,3 +73,8 @@ Within one frame:
 1. Sim → `frame` N, then `ground_truth` N.
 2. Edge → `detections` N, any `command`s, then `ack` N.
 3. Sim executes the commands (sending `command_result`s) and then renders frame N+1.
+
+## Version history
+
+- **2**: `command_result.hit_lesion_ids`; lesion stages `latent` / `active` / `controlled` (was `latent` / `visible`).
+- **1**: first version.
