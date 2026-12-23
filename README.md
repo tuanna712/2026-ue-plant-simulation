@@ -69,6 +69,19 @@ sqlite3 runs/dev_mac/<timestamp>/run.sqlite 'select * from day_summary'
 
 Stop either process with Ctrl+C; the run database is closed cleanly.
 
+The oracle simulates the disease with `world_model` by default. `--replay` plays the fixed `config/lesion_schedule.json` instead, and `--no-spray` records a baseline run.
+
+Headless seasons (no Unreal, about 0.1 s each) and the comparison:
+
+```bash
+cd greenhouse-edge
+uv run -m world_model --policy no_spray          # every seed in season.seeds, season.days days
+uv run -m world_model --policy oracle --detection-rate 0.8
+uv run -m evaluator runs/dev_mac                 # table + runs/dev_mac/report.csv
+```
+
+Disease parameters live in `config/disease_settings.yaml` (placeholder values until replaced from the build plan).
+
 Later, the ROS 2 edge app replaces the oracle with the same protocol:
 
 ```bash

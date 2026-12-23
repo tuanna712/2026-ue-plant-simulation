@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A5.3.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8, then Phase B (B1).
 
 ## Progress log
 
@@ -39,6 +39,7 @@
 | 2026-12-24 | A4.7 | Fake sim (synthetic + PNG frames) and 12 end-to-end tests over real sockets, stable over 6 runs; CLI check on ports 5555/5556: 100/100 acked, 2 sprays with hits; 104 tests pass |
 | 2026-12-24 | A5.1 | World model (spray effect, latent, growth, spread, protection, leaf death, daily snapshot); default disease settings + placeholder leaf registry; oracle uses it by default (`--replay`, `--no-spray`); end-to-end tests get a watchdog so a crashed oracle fails fast; 122 tests pass (3 runs) |
 | 2026-12-24 | A5.2 | Headless seasons (`uv run -m world_model`), ~0.1 s per 30-day season; seed 0: no_spray 156 lesions / 8758 mm² active on day 30, oracle 10 controlled / 0 active; run store schema 2; 132 tests pass |
+| 2026-12-24 | A5.3 | Evaluator: AUDPC, severity, leaves dead, % controlled, time to treatment, sprays/wasted, detection recall/precision, comparison vs no_spray, per-policy means, report.csv. Seed 0 headless (placeholder settings): AUDPC 99397 → 942 mm²·day, reduction 0.991; 141 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -60,7 +61,7 @@
   - [x] Task A4.7 Fake sim and end-to-end test
   - [x] Task A5.1 World model
   - [x] Task A5.2 Headless season runner
-  - [ ] Task A5.3 Evaluator
+  - [x] Task A5.3 Evaluator
 - [ ] **Phase B** Simulator, each step tested against the oracle
   - [ ] Task B1 Plant scene with leaf IDs
   - [ ] Task B2 Lesion system
@@ -381,9 +382,9 @@ Pure logic, no sockets.
 - Produces: `metrics.audpc(days: Sequence[int], values: Sequence[float]) -> float` (trapezoid rule); `metrics.run_metrics(store: RunStore) -> dict` with keys `policy`, `seed`, `days`, `audpc_area_mm2`, `audpc_severity`, `final_severity_mean`, `leaves_dead`, `lesions_total`, `lesions_controlled_pct`, `time_to_treatment_days_mean`, `sprays`, `spray_seconds`, `wasted_sprays`, `detection_recall`, `detection_precision` (detection keys `None` for headless runs); `metrics.compare(runs: list[dict]) -> list[dict]` adds `audpc_reduction_vs_no_spray` when a `no_spray` run with the same seed is present.
 - CLI: `uv run -m evaluator RUN_DIR [RUN_DIR ...]` prints a table and writes `report.csv` in the common parent folder.
 
-- [ ] **Step 1:** Write tests: `test_audpc_known_curve` (days `[0, 1, 2]`, values `[0, 2, 4]` → 4.0), `test_run_metrics_on_tiny_store` (hand-built 2-day store), `test_compare_adds_reduction` (no_spray AUDPC 100, oracle 40 → 0.6).
-- [ ] **Step 2:** Run, expect import errors. Implement. Run, expect pass.
-- [ ] **Step 3:** By hand: run A5.2 for both policies with seed 0, then the evaluator on both; `oracle` shows a positive `audpc_reduction_vs_no_spray`. Log the numbers. Commit `feat(evaluator): effectiveness metrics`. Tick Phase A.
+- [x] **Step 1:** Write tests: `test_audpc_known_curve` (days `[0, 1, 2]`, values `[0, 2, 4]` → 4.0), `test_run_metrics_on_tiny_store` (hand-built 2-day store), `test_compare_adds_reduction` (no_spray AUDPC 100, oracle 40 → 0.6).
+- [x] **Step 2:** Run, expect import errors. Implement. Run, expect pass.
+- [x] **Step 3:** By hand: run A5.2 for both policies with seed 0, then the evaluator on both; `oracle` shows a positive `audpc_reduction_vs_no_spray`. Log the numbers. Commit `feat(evaluator): effectiveness metrics`. Tick Phase A.
 
 ## Phase B: the simulator
 
