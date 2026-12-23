@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import subprocess
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -17,7 +18,7 @@ from typing import Any
 
 from protocol import Box, CommandMsg, CommandResultMsg, DetectionsMsg, FrameMsg, GroundTruthMsg
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DB_NAME = "run.sqlite"
 MATCH_IOU = 0.5
 
@@ -65,6 +66,21 @@ class LeafDayRow:
     active_area_mm2: float
     severity: float
     dead: bool
+
+
+def git_commit() -> str | None:
+    """Short commit hash of the code that made a run, or None outside a git checkout."""
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=Path(__file__).parent,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
 
 
 def iou(a: Box, b: Box) -> float:
@@ -203,15 +219,23 @@ class RunStore:
         self,
         cmd: CommandMsg,
         sim_day: int,
-        frame_id: int,
+        frame_id: int | None,
         target_lesion_id: int | None,
-        target: Sequence[float],
+        target: Sequence[float] | None,
     ) -> None:
+        """Record a spray command. frame_id and target are None in headless season runs."""
         with self._conn:
             self._conn.execute(
                 "INSERT INTO spray (command_id, sim_day, frame_id, target_lesion_id, target, duration_s)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (cmd.command_id, sim_day, frame_id, target_lesion_id, json.dumps([float(c) for c in target]), cmd.spray_duration_s),
+                (
+                    cmd.command_id,
+                    sim_day,
+                    frame_id,
+                    target_lesion_id,
+                    None if target is None else json.dumps([float(c) for c in target]),
+                    cmd.spray_duration_s,
+                ),
             )
 
     def write_spray_result(self, result: CommandResultMsg) -> None:

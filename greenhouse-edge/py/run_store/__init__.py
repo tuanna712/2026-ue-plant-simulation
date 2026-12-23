@@ -9,6 +9,7 @@ from run_store.store import (
     LesionRow,
     RunInfo,
     RunStore,
+    git_commit,
     iou,
 )
 
@@ -21,5 +22,6 @@ __all__ = [
     "LesionRow",
     "RunInfo",
     "RunStore",
+    "git_commit",
     "iou",
 ]

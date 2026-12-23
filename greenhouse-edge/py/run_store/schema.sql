@@ -1,5 +1,6 @@
 -- Run database, one file per run: runs/<profile>/<yyyymmdd-hhmmss>/run.sqlite
 -- Bump SCHEMA_VERSION in run_store/store.py on any change here.
+-- v2: spray.frame_id and spray.target nullable (headless season runs).
 -- lesion_id in frame-level tables (gt_lesion, detection, spray, spray_hit) has no foreign key:
 -- replay runs (lesion_schedule.json) have no lesion rows.
 
@@ -91,9 +92,9 @@ CREATE TABLE detection (
 CREATE TABLE spray (
     command_id       INTEGER PRIMARY KEY,
     sim_day          INTEGER NOT NULL,
-    frame_id         INTEGER NOT NULL REFERENCES frame (frame_id),
+    frame_id         INTEGER REFERENCES frame (frame_id),  -- NULL in headless runs (no frames)
     target_lesion_id INTEGER,
-    target           TEXT NOT NULL,            -- JSON [x, y, z], world, meters
+    target           TEXT,                     -- JSON [x, y, z], world, meters; NULL in headless runs
     duration_s       REAL NOT NULL,
     ok               INTEGER CHECK (ok IN (0, 1)),  -- NULL until the result arrives
     detail           TEXT

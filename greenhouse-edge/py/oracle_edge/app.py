@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import subprocess
 import threading
 from pathlib import Path
 
@@ -11,7 +10,7 @@ import yaml
 
 from oracle_edge.policy import OraclePolicy
 from oracle_edge.schedule import DayStateSource, LesionSchedule
-from profiles import EDGE_ROOT, Profile
+from profiles import Profile
 from protocol import (
     AckMsg,
     CommandMsg,
@@ -22,22 +21,12 @@ from protocol import (
     GroundTruthMsg,
     Message,
 )
-from run_store import RunInfo, RunStore
+from run_store import RunInfo, RunStore, git_commit
 from world_model import DiseaseSettings, LeafRegistry, WorldModel
 
 log = logging.getLogger(__name__)
 
 RECV_TIMEOUT_S = 0.1
-
-
-def git_commit() -> str | None:
-    try:
-        out = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=EDGE_ROOT, capture_output=True, text=True, timeout=5
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return out.stdout.strip() or None
 
 
 def load_disease_settings(profile: Profile) -> dict:

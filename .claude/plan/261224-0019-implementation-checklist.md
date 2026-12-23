@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A5.2.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A5.3.
 
 ## Progress log
 
@@ -38,6 +38,7 @@
 | 2026-12-24 | A4.6 | Oracle app + CLI; Ctrl+C and SIGTERM stop cleanly (exit 0, database closed); results for unknown commands ignored by the store; 92 tests pass |
 | 2026-12-24 | A4.7 | Fake sim (synthetic + PNG frames) and 12 end-to-end tests over real sockets, stable over 6 runs; CLI check on ports 5555/5556: 100/100 acked, 2 sprays with hits; 104 tests pass |
 | 2026-12-24 | A5.1 | World model (spray effect, latent, growth, spread, protection, leaf death, daily snapshot); default disease settings + placeholder leaf registry; oracle uses it by default (`--replay`, `--no-spray`); end-to-end tests get a watchdog so a crashed oracle fails fast; 122 tests pass (3 runs) |
+| 2026-12-24 | A5.2 | Headless seasons (`uv run -m world_model`), ~0.1 s per 30-day season; seed 0: no_spray 156 lesions / 8758 mm² active on day 30, oracle 10 controlled / 0 active; run store schema 2; 132 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -58,7 +59,7 @@
   - [x] Task A4.6 Oracle edge process
   - [x] Task A4.7 Fake sim and end-to-end test
   - [x] Task A5.1 World model
-  - [ ] Task A5.2 Headless season runner
+  - [x] Task A5.2 Headless season runner
   - [ ] Task A5.3 Evaluator
 - [ ] **Phase B** Simulator, each step tested against the oracle
   - [ ] Task B1 Plant scene with leaf IDs
@@ -269,7 +270,7 @@ Pure logic, no sockets.
 - Test: `greenhouse-edge/tests/run_store/test_store.py`
 
 **Interfaces:**
-- Produces: tables and views exactly as in sim-first plan section 6.4 (`run`, `plant`, `leaf`, `lesion`, `lesion_day`, `leaf_day`, `frame`, `gt_lesion`, `detection`, `spray`, `spray_hit`; views `day_summary`, `plant_day`); `meta(key, value)` with `schema_version = 1`.
+- Produces: tables and views exactly as in sim-first plan section 6.4 (`run`, `plant`, `leaf`, `lesion`, `lesion_day`, `leaf_day`, `frame`, `gt_lesion`, `detection`, `spray`, `spray_hit`; views `day_summary`, `plant_day`); `meta(key, value)` with `schema_version` (now 2: `spray.frame_id` and `spray.target` nullable for headless runs, changed in A5.2). Also `git_commit()` for run provenance.
 - Produces: `RunStore.create(logs_dir: Path, run: RunInfo) -> RunStore` makes `logs_dir/<yyyymmdd-hhmmss>/run.sqlite` (adds `-1`, `-2` if taken), WAL mode; `RunStore.open(path: Path) -> RunStore` read-only, rejects another schema version; `.path -> Path`. `write_frame` skips a frame already stored (resend).
 - Produces: `@dataclass RunInfo(profile: str, policy: str, seed: int, disease_settings: dict, git_commit: str | None)`.
 - Produces writers (each commits): `add_leaves(rows: Iterable[LeafRow])`, `add_lesions(rows: Iterable[LesionRow])`, `write_day(sim_day: int, lesions: Iterable[LesionDayRow], leaves: Iterable[LeafDayRow])`, `write_frame(frame: FrameMsg, gt: GroundTruthMsg, detections: DetectionsMsg)` (matches detections to GT at IoU ≥ 0.5), `write_spray(cmd: CommandMsg, sim_day: int, frame_id: int, target_lesion_id: int | None, target: Sequence[float])`, `write_spray_result(result: CommandResultMsg)` (fills `ok`, `detail`, `spray_hit`). Row types are frozen dataclasses in `store.py` with the table's columns.
@@ -364,9 +365,9 @@ Pure logic, no sockets.
 - Consumes: `WorldModel`, `RunStore`, `load_profile`.
 - Produces: `season.run_season(profile: Profile, policy: str, seed: int, days: int, detection_rate: float = 1.0) -> Path` (returns the `run.sqlite` path). Policies: `no_spray` (hits always empty) and `oracle` (each `active` lesion is hit on the first day it is active, with probability `detection_rate`). CLI: `uv run -m world_model --profile dev_mac --policy oracle [--seed N] [--days N] [--detection-rate 0.8]`; `--days` defaults to `profile.season.days`; without `--seed` it runs every seed in `profile.season.seeds`, one `run.sqlite` each.
 
-- [ ] **Step 1:** Write tests: `test_no_spray_never_controls` (no `controlled` rows), `test_oracle_reduces_active_area` (same seed, 30 days: final active area for `oracle` < `no_spray`), `test_run_row_records_policy_and_settings`.
-- [ ] **Step 2:** Run, expect import errors. Implement. Run, expect pass.
-- [ ] **Step 3:** By hand: both CLI runs finish in under 10 s each. Commit `feat(world_model): headless season runner`.
+- [x] **Step 1:** Write tests: `test_no_spray_never_controls` (no `controlled` rows), `test_oracle_reduces_active_area` (same seed, 30 days: final active area for `oracle` < `no_spray`), `test_run_row_records_policy_and_settings`, `test_oracle_sprays_are_recorded_with_hits`, `test_detection_rate_zero_sprays_nothing`, `test_same_seed_same_season`. Headless runs are recorded as policy `oracle/headless` and `no_spray/headless`.
+- [x] **Step 2:** Run, expect import errors. Implement. Run, expect pass.
+- [x] **Step 3:** By hand: both CLI runs finish in under 10 s each. Commit `feat(world_model): headless season runner`.
 
 ### Task A5.3: Evaluator
 

@@ -178,3 +178,14 @@ def test_open_is_read_only(store):
 def test_result_for_unknown_command_is_ignored(store):
     store.write_spray_result(CommandResultMsg(99, True, "", (1, 2)))
     assert store.query("select count(*) from spray_hit")[0][0] == 0
+
+
+def test_spray_without_frame_for_headless_runs(store):
+    store.write_spray(CommandMsg(3, spray=True, spray_duration_s=0.4), sim_day=2, frame_id=None, target_lesion_id=10, target=None)
+    store.write_spray_result(CommandResultMsg(3, True, "", (10,)))
+    row = store.query("select frame_id, target, ok from spray")[0]
+    assert tuple(row) == (None, None, 1)
+
+
+def test_schema_version_is_2():
+    assert SCHEMA_VERSION == 2
