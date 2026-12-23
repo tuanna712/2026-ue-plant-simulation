@@ -31,6 +31,7 @@ Every message is a 4-part ZeroMQ multipart message:
 - World frame: ROS REP 103, right-handed, meters, x forward, y left, z up. SimBridge converts from Unreal (left-handed, centimeters) before sending and back on receive.
 - Pose: `{"position": [x, y, z], "orientation": [qx, qy, qz, qw]}`, unit quaternion.
 - Camera poses are the pose of the camera **optical** frame in the world: z forward, x right, y down.
+- **Depth is aligned to RGB** (like realsense `aligned_depth_to_color`): `depth_pose == rgb_pose` and both cameras have the same field of view; only the resolution may differ. RGB pixel `(u, v)` maps to depth pixel `(u · depth.width / rgb.width, v · depth.height / rgb.height)`.
 - Intrinsics: `{"width", "height", "fx", "fy", "cx", "cy"}`, pinhole, no distortion.
 - Box: `[x_min, y_min, x_max, y_max]` in pixels of the RGB image, origin at the top-left corner of the top-left pixel.
 - IDs (`frame_id`, `lesion_id`, `plant_id`, `leaf_id`, `command_id`) are non-negative ints. `leaf_id` equals the Custom Stencil value of the leaflet.
@@ -71,8 +72,14 @@ Start of each sim day: edge → `day_state`; Unreal restamps and starts capturin
 Within one frame:
 
 1. Sim → `frame` N, then `ground_truth` N.
-2. Edge → `detections` N, any `command`s, then `ack` N.
-3. Sim executes the commands (sending `command_result`s) and then renders frame N+1.
+2. Edge → `detections` N, then any `command`s.
+3. While waiting for `ack` N, the sim executes each `command` as it arrives (this may take sim time; no new frame is captured meanwhile) and answers each with a `command_result`.
+4. When every command of frame N has its result, edge → `day_state` (only if the day ends with this frame), then `ack` N.
+5. Sim applies the `day_state` if one came, then renders frame N+1.
+
+The ack comes last so that the edge has all spray hits of the day before it computes the next day.
+
+**Resends.** If the sim gets no message from the edge for `ack_timeout_s`, it resends `frame` N and `ground_truth` N. The edge answers a resent frame it already acked with the same `detections` and `ack` again (no new commands), and ignores a resent frame whose commands are still pending. A restarted edge treats it as a new frame.
 
 ## Version history
 

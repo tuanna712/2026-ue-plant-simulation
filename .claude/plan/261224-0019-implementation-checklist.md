@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.4.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.5.
 
 ## Progress log
 
@@ -33,6 +33,7 @@
 | 2026-12-24 | A4.1 | Profile loader (`profiles` package) with link, oracle, season, data settings; 41 tests pass |
 | 2026-12-24 | A4.2 | `SimLink`/`EdgeLink` over PUSH/PULL; send times out after 1 s instead of blocking; 47 tests pass (3 runs) |
 | 2026-12-24 | A4.3 | `DayStateSource` protocol and `LesionSchedule` replay; 55 tests pass |
+| 2026-12-24 | A4.4 | Aiming (back-projection, depth patch, standoff) and oracle policy; ack now after all command results (spec Order updated); depth-aligned-to-RGB convention in spec; 79 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -48,7 +49,7 @@
   - [x] Task A4.1 Profile loader
   - [x] Task A4.2 ZeroMQ transport
   - [x] Task A4.3 Lesion schedule (replay source)
-  - [ ] Task A4.4 Oracle policy
+  - [x] Task A4.4 Oracle policy
   - [ ] Task A4.5 Run store (SQLite)
   - [ ] Task A4.6 Oracle edge process
   - [ ] Task A4.7 Fake sim and end-to-end test
@@ -244,17 +245,17 @@ Pure logic, no sockets.
   - `aiming.nozzle_pose(target: np.ndarray, camera_pose: Pose, standoff_m: float) -> Pose` (position `standoff_m` before the target on the camera→target ray; orientation = camera orientation)
   - `OraclePolicy(settings: OracleSettings, source: DayStateSource)`:
     - `start() -> list[Message]` → `[source.first_day()]`
-    - `on_frame(frame: FrameMsg, gt: GroundTruthMsg) -> list[Message]` → `[DetectionsMsg, *CommandMsg, (DayStateMsg if the day ends), AckMsg]`; `AckMsg` always last
-    - `on_command_result(msg: CommandResultMsg) -> None` (collects `hit_lesion_ids` for the day; at day end `source.next_day(hits)` builds the next `DayStateMsg`)
+    - `on_frame(frame: FrameMsg, gt: GroundTruthMsg) -> list[Message]` → `[DetectionsMsg, *CommandMsg]`; when there are no commands, also `[(DayStateMsg if the day ends), AckMsg]` at once. **Changed during implementation:** the ack comes only after every command of the frame has its `CommandResultMsg`, so the day's hits are complete before `next_day` (protocol-spec "Order"). A resent, already-acked frame gets the same detections + ack again; a resent frame with pending commands gets nothing.
+    - `on_command_result(msg: CommandResultMsg) -> list[Message]` (collects `hit_lesion_ids` of successful commands; after the frame's last result returns `[(DayStateMsg via source.next_day(hits) if the day ends), AckMsg]`)
     - `sprayed: frozenset[int]` (lesion ids with a spray command sent), `spray_log: list[dict]` (one record per CommandMsg: `command_id`, `lesion_id`, `frame_id`, `sim_day`, `target`)
 
-- [ ] **Step 1:** Write `test_aiming.py`: `test_backproject_center_pixel` (pixel at `(cx, cy)`, depth 1 m, identity pose → `[0, 0, 1]`), `test_backproject_uses_pose` (pose translated by `(1, 0, 0)` → x shifted by 1), `test_depth_at_scales_rgb_to_depth_pixel` (depth image half the RGB size, value read from the scaled pixel), `test_depth_at_all_zero_is_none`, `test_nozzle_pose_standoff` (target `[0,0,1]`, camera at origin, standoff 0.15 → position `[0,0,0.85]`).
-- [ ] **Step 2:** Write `test_policy.py` with settings `jitter=0, dropout=0, frames_per_day=3`: `test_detections_equal_gt_boxes`, `test_ack_is_last_and_matches_frame`, `test_each_lesion_sprayed_once` (same lesion in 3 frames → 1 CommandMsg with `spray=True`, `spray_duration_s` from settings), `test_resent_frame_does_not_spray_twice`, `test_lesion_without_depth_is_not_aimed` (depth all 0 → no CommandMsg, still acked), `test_day_advances_after_frames_per_day` (third frame's output contains the next `DayStateMsg` before the AckMsg; a fake `DayStateSource` records that `next_day` got the hits from the `CommandResultMsg`s), `test_dropout_and_jitter_are_seeded` (dropout 0.5, seed 0: two policies give identical detections).
-- [ ] **Step 3:** Run, expect import errors.
-- [ ] **Step 4:** Implement `aiming.py`, then `policy.py` (use `numpy.random.default_rng(settings.seed)`; command ids start at 1).
-- [ ] **Step 5:** Add the depth-alignment convention to `protocol-spec.md`.
-- [ ] **Step 6:** `uv run pytest -q`. Expected: all pass.
-- [ ] **Step 7:** Commit `feat(oracle): policy and aiming`.
+- [x] **Step 1:** Write `test_aiming.py`: `test_backproject_center_pixel` (pixel at `(cx, cy)`, depth 1 m, identity pose → `[0, 0, 1]`), `test_backproject_uses_pose` (pose translated by `(1, 0, 0)` → x shifted by 1), `test_depth_at_scales_rgb_to_depth_pixel` (depth image half the RGB size, value read from the scaled pixel), `test_depth_at_all_zero_is_none`, `test_nozzle_pose_standoff` (target `[0,0,1]`, camera at origin, standoff 0.15 → position `[0,0,0.85]`).
+- [x] **Step 2:** Write `test_policy.py` with settings `jitter=0, dropout=0, frames_per_day=3`: `test_detections_equal_gt_boxes`, `test_ack_comes_after_all_command_results`, `test_frame_without_lesions_is_acked_at_once`, `test_spray_aims_at_lesion_with_standoff`, `test_controlled_lesions_are_not_sprayed`, `test_resent_frame_with_pending_commands_is_ignored`, `test_failed_command_hits_are_ignored`, `test_unknown_command_result_is_ignored`, `test_each_lesion_sprayed_once` (same lesion in 3 frames → 1 CommandMsg with `spray=True`, `spray_duration_s` from settings), `test_resent_frame_does_not_spray_twice`, `test_lesion_without_depth_is_not_aimed` (depth all 0 → no CommandMsg, still acked), `test_day_advances_after_frames_per_day` (third frame's output contains the next `DayStateMsg` before the AckMsg; a fake `DayStateSource` records that `next_day` got the hits from the `CommandResultMsg`s), `test_dropout_and_jitter_are_seeded` (dropout 0.5, seed 0: two policies give identical detections).
+- [x] **Step 3:** Run, expect import errors.
+- [x] **Step 4:** Implement `aiming.py`, then `policy.py` (use `numpy.random.default_rng(settings.seed)`; command ids start at 1).
+- [x] **Step 5:** Add the depth-alignment convention to `protocol-spec.md`.
+- [x] **Step 6:** `uv run pytest -q`. Expected: all pass.
+- [x] **Step 7:** Commit `feat(oracle): policy and aiming`.
 
 ### Task A4.5: Run store (SQLite)
 
