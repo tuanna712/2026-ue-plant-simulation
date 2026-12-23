@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.3.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.4.
 
 ## Progress log
 
@@ -32,6 +32,7 @@
 | 2026-12-24 | A3b | Protocol v2: `hit_lesion_ids`, stages latent/active/controlled, `SCHEMA_VERSION = 2`; 33 tests pass |
 | 2026-12-24 | A4.1 | Profile loader (`profiles` package) with link, oracle, season, data settings; 41 tests pass |
 | 2026-12-24 | A4.2 | `SimLink`/`EdgeLink` over PUSH/PULL; send times out after 1 s instead of blocking; 47 tests pass (3 runs) |
+| 2026-12-24 | A4.3 | `DayStateSource` protocol and `LesionSchedule` replay; 55 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -46,7 +47,7 @@
   - [x] Task A3b Protocol v2 (spray hits, lesion stages)
   - [x] Task A4.1 Profile loader
   - [x] Task A4.2 ZeroMQ transport
-  - [ ] Task A4.3 Lesion schedule (replay source)
+  - [x] Task A4.3 Lesion schedule (replay source)
   - [ ] Task A4.4 Oracle policy
   - [ ] Task A4.5 Run store (SQLite)
   - [ ] Task A4.6 Oracle edge process
@@ -220,11 +221,11 @@
 - Produces: `DayStateSource` (`typing.Protocol` in `oracle_edge/schedule.py`) with `first_day() -> DayStateMsg` and `next_day(hits: frozenset[int]) -> DayStateMsg`; both `LesionSchedule` (replay, here) and `WorldModel` (A5.1) implement it.
 - Produces: `LesionSchedule.load(path: Path) -> LesionSchedule`; `.day_state(sim_day: int, sprayed: frozenset[int] = frozenset()) -> DayStateMsg` (lesions whose id is in `sprayed` get `sprayed=True`); `first_day()`/`next_day(hits)` keep a running sprayed set.
 
-- [ ] **Step 1:** Write tests against `config/lesion_schedule.json`: `test_listed_day` (day 2 has lesion ids `{1, 2, 3}`, lesion 1 `radius_mm == 2.5`), `test_unlisted_day_reuses_last` (day 9 equals day 2's lesions), `test_day_before_first_raises` (`ValueError`), `test_sprayed_ids_marked` (`day_state(1, frozenset({1}))`: lesion 1 sprayed, lesion 2 not), `test_days_must_be_sorted_and_unique` (a temp file with days `[1, 1]` → `ValueError`).
-- [ ] **Step 2:** Run, expect `ModuleNotFoundError: oracle_edge`.
-- [ ] **Step 3:** Implement; parse lesions with `LesionState.from_wire`.
-- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass.
-- [ ] **Step 5:** Commit `feat(oracle): lesion schedule`.
+- [x] **Step 1:** Write tests against `config/lesion_schedule.json`: `test_listed_day` (day 2 has lesion ids `{1, 2, 3}`, lesion 1 `radius_mm == 2.5`), `test_unlisted_day_reuses_last` (day 9 equals day 2's lesions), `test_day_before_first_raises` (`ValueError`), `test_sprayed_ids_marked` (`day_state(1, frozenset({1}))`: lesion 1 sprayed, lesion 2 not), `test_days_must_be_sorted_and_unique` (a temp file with days `[1, 1]` → `ValueError`).
+- [x] **Step 2:** Run, expect `ModuleNotFoundError: oracle_edge`.
+- [x] **Step 3:** Implement; parse lesions with `LesionState.from_wire`.
+- [x] **Step 4:** `uv run pytest -q`. Expected: all pass.
+- [x] **Step 5:** Commit `feat(oracle): lesion schedule`.
 
 ### Task A4.4: Oracle policy
 
