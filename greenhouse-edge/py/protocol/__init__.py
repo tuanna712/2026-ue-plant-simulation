@@ -5,6 +5,7 @@ This package is the contract between sim and edge: SimBridge mirrors it in C++.
 
 from protocol.codec import SCHEMA_VERSION, decode, encode
 from protocol.geometry import Box, Intrinsics, Pose
+from protocol.transport import EdgeLink, SimLink
 from protocol.messages import (
     EDGE_TO_SIM,
     MESSAGE_TYPES,
@@ -36,6 +37,7 @@ __all__ = [
     "DayStateMsg",
     "Detection",
     "DetectionsMsg",
+    "EdgeLink",
     "FrameMsg",
     "GroundTruthMsg",
     "Intrinsics",
@@ -45,6 +47,7 @@ __all__ = [
     "Message",
     "Pose",
     "ProtocolError",
+    "SimLink",
     "decode",
     "encode",
 ]

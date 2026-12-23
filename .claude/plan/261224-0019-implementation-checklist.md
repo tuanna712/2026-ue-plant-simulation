@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.2.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.3.
 
 ## Progress log
 
@@ -31,6 +31,7 @@
 | 2026-12-24 | A1.2, A2b | Xcode 26.1.1 pinned. Project created and renamed to `greenhouse-sim/` (no Starter Content option in the 5.9 dialog; none added). Render settings set in `DefaultEngine.ini`. Command-line build of `GreenhouseSimEditor` succeeds. `.gitignore`: keep `greenhouse-sim/Build/`, ignore `Content/Developers/` |
 | 2026-12-24 | A3b | Protocol v2: `hit_lesion_ids`, stages latent/active/controlled, `SCHEMA_VERSION = 2`; 33 tests pass |
 | 2026-12-24 | A4.1 | Profile loader (`profiles` package) with link, oracle, season, data settings; 41 tests pass |
+| 2026-12-24 | A4.2 | `SimLink`/`EdgeLink` over PUSH/PULL; send times out after 1 s instead of blocking; 47 tests pass (3 runs) |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -44,7 +45,7 @@
   - [ ] Task A2b Create the Unreal project
   - [x] Task A3b Protocol v2 (spray hits, lesion stages)
   - [x] Task A4.1 Profile loader
-  - [ ] Task A4.2 ZeroMQ transport
+  - [x] Task A4.2 ZeroMQ transport
   - [ ] Task A4.3 Lesion schedule (replay source)
   - [ ] Task A4.4 Oracle policy
   - [ ] Task A4.5 Run store (SQLite)
@@ -200,13 +201,13 @@
   - `EdgeLink(sim_to_edge: str, edge_to_sim: str)`: connects PULL to `sim_to_edge`, PUSH to `edge_to_sim`.
   - `SimLink(sim_to_edge: str, edge_to_sim: str)`: binds PUSH on `sim_to_edge`, PULL on `edge_to_sim` (bind strings like `tcp://*:5555` or `tcp://127.0.0.1:*`); `.endpoints -> tuple[str, str]` gives the actual bound connect strings (for random ports in tests).
   - Both: `send(msg: Message) -> None` (raises `ValueError` if the message type belongs to the other direction), `recv(timeout_s: float) -> Message | None` (`None` on timeout), `close() -> None`, context-manager support.
-  - Socket options: `LINGER=0`; PUSH `SNDHWM=100`.
+  - Socket options: `LINGER=0`; PUSH `SNDHWM=100`, `SNDTIMEO=1000` ms: `send` raises `TimeoutError` when no peer takes the message within 1 s (added during implementation, so the sim never blocks forever on a missing edge).
 
-- [ ] **Step 1:** Write tests using `SimLink("tcp://127.0.0.1:*", "tcp://127.0.0.1:*")` and an `EdgeLink` on its `.endpoints`: `test_sim_to_edge_round_trip` (FrameMsg arrives equal), `test_edge_to_sim_round_trip` (AckMsg), `test_recv_timeout_returns_none` (`recv(0.05) is None`), `test_wrong_direction_rejected` (`SimLink.send(AckMsg(1))` raises `ValueError`), `test_edge_reconnects_after_restart` (close EdgeLink, open a new one, next message still arrives).
-- [ ] **Step 2:** Run, expect `ImportError: EdgeLink`.
-- [ ] **Step 3:** Implement with `zmq.Context.instance()`, `send_multipart`/`recv_multipart`, `zmq.Poller` for the timeout.
-- [ ] **Step 4:** `uv run pytest -q`. Expected: all pass.
-- [ ] **Step 5:** Commit `feat(protocol): ZeroMQ transport`.
+- [x] **Step 1:** Write tests using `SimLink("tcp://127.0.0.1:*", "tcp://127.0.0.1:*")` and an `EdgeLink` on its `.endpoints`: `test_sim_to_edge_round_trip` (FrameMsg arrives equal), `test_edge_to_sim_round_trip` (AckMsg), `test_recv_timeout_returns_none` (`recv(0.05) is None`), `test_wrong_direction_rejected` (`SimLink.send(AckMsg(1))` raises `ValueError`), `test_edge_reconnects_after_restart` (close EdgeLink, open a new one, next message still arrives).
+- [x] **Step 2:** Run, expect `ImportError: EdgeLink`.
+- [x] **Step 3:** Implement with `zmq.Context.instance()`, `send_multipart`/`recv_multipart`, `zmq.Poller` for the timeout.
+- [x] **Step 4:** `uv run pytest -q`. Expected: all pass.
+- [x] **Step 5:** Commit `feat(protocol): ZeroMQ transport`.
 
 ### Task A4.3: Lesion schedule
 
