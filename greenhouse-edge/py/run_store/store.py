@@ -215,11 +215,14 @@ class RunStore:
             )
 
     def write_spray_result(self, result: CommandResultMsg) -> None:
+        """Fill ok/detail and the hits of a stored spray; a result for an unknown command is ignored."""
         with self._conn:
-            self._conn.execute(
+            cur = self._conn.execute(
                 "UPDATE spray SET ok = ?, detail = ? WHERE command_id = ?",
                 (int(result.ok), result.detail, result.command_id),
             )
+            if cur.rowcount == 0:
+                return
             self._conn.executemany(
                 "INSERT OR IGNORE INTO spray_hit VALUES (?, ?)",
                 [(result.command_id, lesion_id) for lesion_id in result.hit_lesion_ids],

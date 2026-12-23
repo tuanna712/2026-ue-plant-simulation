@@ -218,3 +218,11 @@ def test_dropout_and_jitter_are_seeded(seed):
     assert results[0] == results[1]
     assert len(results[0].detections) < 8  # some dropped
     assert all(d.box.x_max >= d.box.x_min for d in results[0].detections)
+
+
+def test_spray_record_lookup():
+    policy, _ = make_policy(lesions=(5,))
+    cmd = of_type(policy.on_frame(*make_pair(1, lesion_ids=(5,))), CommandMsg)[0]
+    record = policy.spray_record(cmd.command_id)
+    assert (record.lesion_id, record.frame_id, record.sim_day) == (5, 1, 0)
+    assert policy.spray_record(999) is None

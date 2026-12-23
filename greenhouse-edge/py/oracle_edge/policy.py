@@ -76,6 +76,9 @@ class OraclePolicy:
     def day_state(self) -> DayStateMsg | None:
         return self._day_state
 
+    def spray_record(self, command_id: int) -> SprayRecord | None:
+        return self._records.get(command_id)
+
     def start(self) -> list[Message]:
         self._day_state = self.source.first_day()
         return [self._day_state]

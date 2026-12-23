@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.6.
+**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8. Python: Task A4.7.
 
 ## Progress log
 
@@ -35,6 +35,7 @@
 | 2026-12-24 | A4.3 | `DayStateSource` protocol and `LesionSchedule` replay; 55 tests pass |
 | 2026-12-24 | A4.4 | Aiming (back-projection, depth patch, standoff) and oracle policy; ack now after all command results (spec Order updated); depth-aligned-to-RGB convention in spec; 79 tests pass |
 | 2026-12-24 | A4.5 | SQLite run store: 11 tables + day_summary/plant_day views, greedy IoU matching, read-only open; schema.sql ships in the wheel; 90 tests pass |
+| 2026-12-24 | A4.6 | Oracle app + CLI; Ctrl+C and SIGTERM stop cleanly (exit 0, database closed); results for unknown commands ignored by the store; 92 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -52,7 +53,7 @@
   - [x] Task A4.3 Lesion schedule (replay source)
   - [x] Task A4.4 Oracle policy
   - [x] Task A4.5 Run store (SQLite)
-  - [ ] Task A4.6 Oracle edge process
+  - [x] Task A4.6 Oracle edge process
   - [ ] Task A4.7 Fake sim and end-to-end test
   - [ ] Task A5.1 World model
   - [ ] Task A5.2 Headless season runner
@@ -290,9 +291,9 @@ Pure logic, no sockets.
   - `app.run(profile: Profile, max_frames: int | None = None, stop: threading.Event | None = None) -> Path` (returns the run dir). Loop: send `policy.start()`; then receive; buffer `FrameMsg` by `frame_id` until its `GroundTruthMsg` arrives; on the pair call `on_frame`, write to the run store, send outputs in order; pass `CommandResultMsg` to `on_command_result` and `write_spray_result`. Exits on `stop`, `max_frames` or Ctrl+C. Uses `LesionSchedule` until A5.1, then `WorldModel` by default (`--replay` keeps the schedule; `--no-spray` sends no spray commands, for baseline runs).
   - CLI: `uv run -m oracle_edge --profile dev_mac [--max-frames N]`; prints the endpoints and run dir at start.
 
-- [ ] **Step 1:** Implement `app.py` and `__main__.py` (`argparse`, `main(argv: list[str] | None = None) -> int`).
-- [ ] **Step 2:** `uv run -m oracle_edge --help` prints usage; `uv run -m oracle_edge --profile dev_mac` starts and waits (no sim yet), Ctrl+C exits cleanly with code 0.
-- [ ] **Step 3:** Commit `feat(oracle): edge process`.
+- [x] **Step 1:** Implement `app.py` and `__main__.py` (`argparse`, `main(argv: list[str] | None = None) -> int`).
+- [x] **Step 2:** `uv run -m oracle_edge --help` prints usage; `uv run -m oracle_edge --profile dev_mac` starts and waits (no sim yet), Ctrl+C exits cleanly with code 0.
+- [x] **Step 3:** Commit `feat(oracle): edge process`.
 
 ### Task A4.7: Fake sim and end-to-end test
 

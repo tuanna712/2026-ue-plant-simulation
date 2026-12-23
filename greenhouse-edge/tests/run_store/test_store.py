@@ -173,3 +173,8 @@ def test_open_is_read_only(store):
     with pytest.raises(sqlite3.OperationalError):
         ro.query("insert into plant values (5)")
     ro.close()
+
+
+def test_result_for_unknown_command_is_ignored(store):
+    store.write_spray_result(CommandResultMsg(99, True, "", (1, 2)))
+    assert store.query("select count(*) from spray_hit")[0][0] == 0
