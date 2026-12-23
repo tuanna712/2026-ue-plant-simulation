@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (map + auto save), A2b.4–A2b.8, then Phase B (B1).
+**Current step:** Editor work: A1.3, A2b.3 (auto save), A2b.4–A2b.8 (redo: the A2b.4–A2b.6 assets were not on disk), B1.7; then B2.
 
 ## Progress log
 
@@ -40,6 +40,7 @@
 | 2026-12-24 | A5.1 | World model (spray effect, latent, growth, spread, protection, leaf death, daily snapshot); default disease settings + placeholder leaf registry; oracle uses it by default (`--replay`, `--no-spray`); end-to-end tests get a watchdog so a crashed oracle fails fast; 122 tests pass (3 runs) |
 | 2026-12-24 | A5.2 | Headless seasons (`uv run -m world_model`), ~0.1 s per 30-day season; seed 0: no_spray 156 lesions / 8758 mm² active on day 30, oracle 10 controlled / 0 active; run store schema 2; 132 tests pass |
 | 2026-12-24 | A5.3 | Evaluator: AUDPC, severity, leaves dead, % controlled, time to treatment, sprays/wasted, detection recall/precision, comparison vs no_spray, per-policy means, report.csv. Seed 0 headless (placeholder settings): AUDPC 99397 → 942 mm²·day, reduction 0.991; 141 tests pass |
+| 2026-12-24 | B1 | A2b editor assets (`L_Sandbox`, `RT_SmokeTest`, content folders) not found on disk, A2b left open. B1 built in C++ + a headless Python script: `ATomatoPlant` (compound-leaf placeholder), `UPlantIdentityComponent`, leaf registry export; `DA_PlantConfig`, `L_GreenhouseRow` (default map); 4 automation tests pass (run with `-game`); real `leaf_ids.json` (100 leaflets, 2–4 neighbours each); 142 Python tests pass; headless season on the real registry works. Spiral layout replaced (no neighbours within 30 mm). Editor `-unattended -nullrhi` crashes in init on 5.9.0 |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -164,7 +165,7 @@
 - [ ] **Step A2b.3:** Project Settings:
   - [x] Rendering → Postprocessing → **Custom Depth-Stencil Pass = Enabled with Stencil** (`r.CustomDepth=3` in `DefaultEngine.ini`).
   - [x] Rendering → Lumen: Global Illumination and Reflections = Lumen; **Use Hardware Ray Tracing when available = off** (`r.Lumen.HardwareRayTracing=False`, and `r.RayTracing=False`).
-  - [ ] Maps & Modes → Editor Startup Map and Game Default Map = `L_Sandbox` (after step A2b.5).
+  - [x] Maps & Modes → Editor Startup Map and Game Default Map: set to `L_GreenhouseRow` in `DefaultEngine.ini` by step B1.4 (was `L_Sandbox`; the sandbox is only for the smoke test).
   - [ ] Editor Preferences → Loading & Saving → Auto Save off (avoids surprise binary commits).
 - [ ] **Step A2b.4:** In the Content Browser create the folders `Content/GreenhouseSim/{Core,Plants,Lesions,Robot,Camera,UI,Maps}`.
 - [ ] **Step A2b.5:** Create level `L_Sandbox` (Basic template) in `Maps/`. Add a Nanite-enabled mesh (any engine cube with Nanite on) and a SceneCapture2D writing to a new render target `RT_SmokeTest` in `Camera/`.
@@ -392,21 +393,27 @@ Unreal tasks are editor work: each step ends with a visible check instead of a u
 
 ### Task B1: Plant scene with leaf IDs
 
-**Files (assets):** `Plants/SM_Stem_*`, `Plants/SM_Leaflet_*`, `Plants/M_Leaf`, `Plants/MI_Leaf_Healthy`, `Plants/BP_TomatoPlant`, `Maps/L_GreenhouseRow`
-**Files (C++):** `Source/GreenhouseSim/Public/PlantIdentityComponent.h`, `Private/PlantIdentityComponent.cpp`
+**Files (assets):** `Core/DA_PlantConfig`, `Maps/L_GreenhouseRow` (both made by the script below); later `Plants/SM_Stem_##`, `Plants/SM_Leaflet_##`, `Plants/M_Leaf`, `Plants/MI_Leaf_Healthy` when the real assets arrive
+**Files (C++):** `Source/GreenhouseSim/Public/{PlantConfig,PlantIdentityComponent,TomatoPlant,LeafRegistryLibrary}.h`, `Private/{PlantIdentityComponent,TomatoPlant,LeafRegistryLibrary}.cpp`, automation test `Private/Tests/TomatoPlantTest.cpp`
+**Files (script):** `greenhouse-sim/Content/Python/make_greenhouse_row.py`
 
 **Interfaces:**
-- Produces: `UPlantIdentityComponent` on each `BP_TomatoPlant` with `int32 PlantId` and `TArray<FLeafletInfo>` (`int32 LeafId`, component reference). `LeafId` is written into the leaflet mesh's Custom Stencil value. IDs: `PlantId` 0..N-1, `LeafId` 1..255 unique in the level, 0 = not a leaflet.
-- Produces: `config/leaf_ids.json` export (B1.5) listing per leaflet `plant_id`, `leaf_id`, component name, `area_mm2` (mesh surface area), `mm_per_uv` and `neighbours` (leaf ids of the same plant within 30 mm); format as read by `LeafRegistry.load` (A5.1).
+- Produces: `ATomatoPlant` (C++; a `BP_TomatoPlant` child can be added later for looks) with `UPlantIdentityComponent Identity` (`int32 PlantId`, `TArray<FLeafletInfo> Leaflets` with `LeafId`, `Name`, `Component`), `SetPlantId(int32)`, `RebuildPlant()`, `DescribeLeaflets()`. `LeafId = PlantId * LeafletsPerPlant + index + 1` (1..255, 0 = not a leaflet), written into the leaflet's Custom Stencil value. Leaflets are `UProceduralMeshComponent`s, UV 0..1 each, complex collision on.
+- Produces: `ULeafRegistryLibrary::BuildLeafRegistry(World, Records, Error)` (rejects duplicate `PlantId`, duplicate `LeafId`, ids outside 1..255, an empty level), `ExportLeafRegistry(WorldContext, Path, Error, Count)` → `config/leaf_ids.json` with per leaflet `leaf_id`, `plant_id`, `name`, `area_mm2` (one side, measured on the mesh), `mm_per_uv` (= sqrt(area), one UV square per leaflet) and `neighbours` (leaf ids of the same plant whose meshes come within `NeighbourDistanceMm` = 30 mm); format as read by `LeafRegistry.load` (A5.1).
 
-- [ ] **Step B1.1:** Plant source. **Default: a placeholder plant** so B1 is not blocked: `SM_Leaflet_Placeholder` (a subdivided, slightly curved plane, UV 0..1, about 60 × 35 mm) and `SM_Stem_Placeholder`, placed by the `BP_TomatoPlant` construction script. Plant shape values live in data asset `Core/DA_PlantConfig` (`LeafletsPerPlant = 20`, `PlantHeightCm = 80`, leaflet mesh references, random seed). When the real tomato assets (the "Fig. 7" assets of the build plan) arrive, import them as FBX into `Plants/` and switch the mesh references in `DA_PlantConfig`; log source and license.
-- [ ] **Step B1.2 (real assets only):** Split leaflets into separate static meshes (in Blender if needed: one object per leaflet, pivot at the petiole, UVs 0..1 per leaflet with no overlap; needed for B2 stamping). Names `SM_Leaflet_01..` and `SM_Stem_01..`.
-- [ ] **Step B1.3:** Build `BP_TomatoPlant` from the pieces; add `UPlantIdentityComponent` (C++) that assigns leaf IDs on construction from a level-wide counter and sets `bRenderCustomDepth=true` and `CustomDepthStencilValue=LeafId` on each leaflet.
-- [ ] **Step B1.4:** Create `L_GreenhouseRow`: a row of 5 plants, floor, simple greenhouse lighting (directional + sky light, Lumen). Set as default map.
-- [ ] **Step B1.5:** Add an editor utility (or `UPlantIdentityComponent` call-in-editor function) writing `greenhouse-edge/config/leaf_ids.json`. Check the leaflet count; if over 255, do step B1.6.
-- [ ] **Step B1.6 (only if > 255 leaflets):** Replace the stencil-based ID with an ID-color capture (unlit material outputting `LeafId` as 16-bit color in a dedicated SceneCapture) and log the decision.
-- [ ] **Step B1.7:** Check: a SceneCapture of Custom Stencil (post-process material in `Camera/M_PP_StencilView`) shows one distinct value per leaflet; sampled values match `leaf_ids.json`.
-- [ ] **Step B1.8:** The export replaces the placeholder `leaf_ids.json`; update `config/lesion_schedule.json` to real `plant_id`/`leaf_id` values. Run `uv run pytest -q` and one headless season (A5.2) on the real registry. Commit.
+- [x] **Step B1.1:** Plant source. **Default: a placeholder plant**, built in C++ so B1 needs no hand-made assets: `ATomatoPlant` makes a stem (engine cylinder) and compound leaves (a rachis with 2 leaflet pairs and a terminal leaflet, 4 leaves × 5 = 20 leaflets, 137.5° apart from 25 % to 85 % of the height). Leaflets are curved, two-sided procedural meshes, 60 × 35 mm, UV 0..1. Shape values live in `UPlantConfig` (asset `Core/DA_PlantConfig`; class defaults `LeafletsPerPlant = 20`, `LeafletsPerLeaf = 5`, `PlantHeightCm = 80`, `RachisLengthCm = 14`, `NeighbourDistanceMm = 30`, `RandomSeed = 0`, optional stem mesh and materials). When the real tomato assets (the "Fig. 7" assets of the build plan) arrive, import them as FBX into `Plants/` and switch the references in `DA_PlantConfig`; log source and license. (Changed from a Blueprint construction script with static placeholder meshes: the mesh and level are now made without the editor. A first spiral layout gave no leaflet any neighbour within 30 mm, so spread could not jump leaflets; compound leaves give 2–4 neighbours each.)
+- [ ] **Step B1.2 (real assets only):** Split leaflets into separate static meshes (in Blender if needed: one object per leaflet, pivot at the petiole, UVs 0..1 per leaflet with no overlap; needed for B2 stamping). Names `SM_Leaflet_01..` and `SM_Stem_01..`. `ATomatoPlant` then places static mesh leaflets instead of procedural ones.
+- [x] **Step B1.3:** `UPlantIdentityComponent` assigns leaf ids from the plant id (stable across reloads, instead of a level-wide counter) and sets `bRenderCustomDepth=true` and `CustomDepthStencilValue=LeafId` on each leaflet (an id above 255 gets stencil 0 and an error). Automation tests `GreenhouseSim.Plants.*` (4 tests: ids and stencils, deterministic rebuild, registry, bad ids rejected) pass.
+- [x] **Step B1.4:** `make_greenhouse_row.py` creates `L_GreenhouseRow`: 5 plants 50 cm apart (`PlantId` 0..4), a 10 × 4 m floor, directional light + sky atmosphere + sky light (real-time capture) + height fog, Lumen from the project settings. Set as Editor Startup Map and Game Default Map in `DefaultEngine.ini`.
+- [x] **Step B1.5:** Export: `ATomatoPlant` "Export Leaf Registry" button (Details panel, editor only) and the same call at the end of the script write `greenhouse-edge/config/leaf_ids.json`. 100 leaflets, so step B1.6 is not needed.
+- [x] **Step B1.6 (only if > 255 leaflets):** Not needed (100 leaflets). If it is: replace the stencil-based ID with an ID-color capture (unlit material outputting `LeafId` as 16-bit color in a dedicated SceneCapture) and log the decision.
+- [ ] **Step B1.7:** Check in the editor: a SceneCapture of Custom Stencil (post-process material in `Camera/M_PP_StencilView`) shows one distinct value per leaflet; sampled values match `leaf_ids.json`. Needs rendering, so it is done in the editor (or with the B3 camera rig readback). The stencil values themselves are already checked by the automation tests and the script.
+- [x] **Step B1.8:** The export replaces the placeholder `leaf_ids.json`; `config/lesion_schedule.json` uses real `plant_id`/`leaf_id` values (lesion 2 moved to leaf 27 on plant 1; `test_schedule_matches_leaf_registry` checks it). `uv run pytest -q` (142 pass) and one headless season on the real registry (seed 0: no_spray AUDPC 106817, oracle 942, reduction 0.991). Commit.
+
+**How to rebuild and test from the command line** (repo root, editor closed):
+- Build: `"/Users/Shared/Epic Games/UE_5.9/Engine/Build/BatchFiles/Mac/Build.sh" GreenhouseSimEditor Mac Development -project="$PWD/greenhouse-sim/GreenhouseSim.uproject" -waitmutex`
+- Level + registry: `"/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/greenhouse-sim/GreenhouseSim.uproject" -run=pythonscript -script="$PWD/greenhouse-sim/Content/Python/make_greenhouse_row.py" -unattended -nullrhi -nosplash -nosound` (script messages go to `~/Library/Logs/Unreal Engine/GreenhouseSimEditor/GreenhouseSim.log`)
+- Automation tests: same binary with `-game -ExecCmds="Automation RunTests GreenhouseSim; Quit" -unattended -nullrhi -nosplash -nosound -stdout`, then look for `Test Completed. Result={Success}`. Running them in the full editor from the command line does not work on 5.9.0: `-unattended -nullrhi` crashes in editor init (`Null assigned to TNotNull`), and without those flags the editor waits after init. Inside the editor use Tools → Session Frontend → Automation.
 
 ### Task B2: Lesion system
 

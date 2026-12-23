@@ -33,6 +33,7 @@ Keep the repo predictable: anyone on the team (macOS, Windows or Linux) should g
 │   │   ├── Camera/
 │   │   ├── UI/
 │   │   └── Maps/
+│   ├── Content/Python/         # editor Python scripts (Unreal adds this folder to sys.path), verb-first snake_case.py
 │   ├── Source/GreenhouseSim/   # game module (Public/, Private/)
 │   └── Plugins/SimBridge/
 │       ├── SimBridge.uplugin

@@ -1,1095 +1,1225 @@
 {
- "description": "PLACEHOLDER leaf registry: 5 plants x 20 leaflets. Replaced by the export from Unreal (task B1.5). leaf_id = Custom Stencil value (1..255); mm_per_uv = millimeters per UV unit; neighbours = leaves of the same plant within 30 mm.",
- "leaves": [
-  {
-   "leaf_id": 1,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_00",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    2
-   ]
-  },
-  {
-   "leaf_id": 2,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_01",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    1,
-    3
-   ]
-  },
-  {
-   "leaf_id": 3,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_02",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    2,
-    4
-   ]
-  },
-  {
-   "leaf_id": 4,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_03",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    3,
-    5
-   ]
-  },
-  {
-   "leaf_id": 5,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_04",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    4,
-    6
-   ]
-  },
-  {
-   "leaf_id": 6,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_05",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    5,
-    7
-   ]
-  },
-  {
-   "leaf_id": 7,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_06",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    6,
-    8
-   ]
-  },
-  {
-   "leaf_id": 8,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_07",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    7,
-    9
-   ]
-  },
-  {
-   "leaf_id": 9,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_08",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    8,
-    10
-   ]
-  },
-  {
-   "leaf_id": 10,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_09",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    9,
-    11
-   ]
-  },
-  {
-   "leaf_id": 11,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_10",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    10,
-    12
-   ]
-  },
-  {
-   "leaf_id": 12,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_11",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    11,
-    13
-   ]
-  },
-  {
-   "leaf_id": 13,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_12",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    12,
-    14
-   ]
-  },
-  {
-   "leaf_id": 14,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_13",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    13,
-    15
-   ]
-  },
-  {
-   "leaf_id": 15,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_14",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    14,
-    16
-   ]
-  },
-  {
-   "leaf_id": 16,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_15",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    15,
-    17
-   ]
-  },
-  {
-   "leaf_id": 17,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_16",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    16,
-    18
-   ]
-  },
-  {
-   "leaf_id": 18,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_17",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    17,
-    19
-   ]
-  },
-  {
-   "leaf_id": 19,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_18",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    18,
-    20
-   ]
-  },
-  {
-   "leaf_id": 20,
-   "plant_id": 0,
-   "name": "SM_Leaflet_Placeholder_0_19",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    19
-   ]
-  },
-  {
-   "leaf_id": 21,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_00",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    22
-   ]
-  },
-  {
-   "leaf_id": 22,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_01",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    21,
-    23
-   ]
-  },
-  {
-   "leaf_id": 23,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_02",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    22,
-    24
-   ]
-  },
-  {
-   "leaf_id": 24,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_03",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    23,
-    25
-   ]
-  },
-  {
-   "leaf_id": 25,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_04",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    24,
-    26
-   ]
-  },
-  {
-   "leaf_id": 26,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_05",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    25,
-    27
-   ]
-  },
-  {
-   "leaf_id": 27,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_06",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    26,
-    28
-   ]
-  },
-  {
-   "leaf_id": 28,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_07",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    27,
-    29
-   ]
-  },
-  {
-   "leaf_id": 29,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_08",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    28,
-    30
-   ]
-  },
-  {
-   "leaf_id": 30,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_09",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    29,
-    31
-   ]
-  },
-  {
-   "leaf_id": 31,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_10",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    30,
-    32
-   ]
-  },
-  {
-   "leaf_id": 32,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_11",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    31,
-    33
-   ]
-  },
-  {
-   "leaf_id": 33,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_12",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    32,
-    34
-   ]
-  },
-  {
-   "leaf_id": 34,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_13",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    33,
-    35
-   ]
-  },
-  {
-   "leaf_id": 35,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_14",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    34,
-    36
-   ]
-  },
-  {
-   "leaf_id": 36,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_15",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    35,
-    37
-   ]
-  },
-  {
-   "leaf_id": 37,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_16",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    36,
-    38
-   ]
-  },
-  {
-   "leaf_id": 38,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_17",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    37,
-    39
-   ]
-  },
-  {
-   "leaf_id": 39,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_18",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    38,
-    40
-   ]
-  },
-  {
-   "leaf_id": 40,
-   "plant_id": 1,
-   "name": "SM_Leaflet_Placeholder_1_19",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    39
-   ]
-  },
-  {
-   "leaf_id": 41,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_00",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    42
-   ]
-  },
-  {
-   "leaf_id": 42,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_01",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    41,
-    43
-   ]
-  },
-  {
-   "leaf_id": 43,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_02",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    42,
-    44
-   ]
-  },
-  {
-   "leaf_id": 44,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_03",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    43,
-    45
-   ]
-  },
-  {
-   "leaf_id": 45,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_04",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    44,
-    46
-   ]
-  },
-  {
-   "leaf_id": 46,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_05",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    45,
-    47
-   ]
-  },
-  {
-   "leaf_id": 47,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_06",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    46,
-    48
-   ]
-  },
-  {
-   "leaf_id": 48,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_07",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    47,
-    49
-   ]
-  },
-  {
-   "leaf_id": 49,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_08",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    48,
-    50
-   ]
-  },
-  {
-   "leaf_id": 50,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_09",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    49,
-    51
-   ]
-  },
-  {
-   "leaf_id": 51,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_10",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    50,
-    52
-   ]
-  },
-  {
-   "leaf_id": 52,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_11",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    51,
-    53
-   ]
-  },
-  {
-   "leaf_id": 53,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_12",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    52,
-    54
-   ]
-  },
-  {
-   "leaf_id": 54,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_13",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    53,
-    55
-   ]
-  },
-  {
-   "leaf_id": 55,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_14",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    54,
-    56
-   ]
-  },
-  {
-   "leaf_id": 56,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_15",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    55,
-    57
-   ]
-  },
-  {
-   "leaf_id": 57,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_16",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    56,
-    58
-   ]
-  },
-  {
-   "leaf_id": 58,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_17",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    57,
-    59
-   ]
-  },
-  {
-   "leaf_id": 59,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_18",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    58,
-    60
-   ]
-  },
-  {
-   "leaf_id": 60,
-   "plant_id": 2,
-   "name": "SM_Leaflet_Placeholder_2_19",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    59
-   ]
-  },
-  {
-   "leaf_id": 61,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_00",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    62
-   ]
-  },
-  {
-   "leaf_id": 62,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_01",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    61,
-    63
-   ]
-  },
-  {
-   "leaf_id": 63,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_02",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    62,
-    64
-   ]
-  },
-  {
-   "leaf_id": 64,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_03",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    63,
-    65
-   ]
-  },
-  {
-   "leaf_id": 65,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_04",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    64,
-    66
-   ]
-  },
-  {
-   "leaf_id": 66,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_05",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    65,
-    67
-   ]
-  },
-  {
-   "leaf_id": 67,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_06",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    66,
-    68
-   ]
-  },
-  {
-   "leaf_id": 68,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_07",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    67,
-    69
-   ]
-  },
-  {
-   "leaf_id": 69,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_08",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    68,
-    70
-   ]
-  },
-  {
-   "leaf_id": 70,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_09",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    69,
-    71
-   ]
-  },
-  {
-   "leaf_id": 71,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_10",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    70,
-    72
-   ]
-  },
-  {
-   "leaf_id": 72,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_11",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    71,
-    73
-   ]
-  },
-  {
-   "leaf_id": 73,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_12",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    72,
-    74
-   ]
-  },
-  {
-   "leaf_id": 74,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_13",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    73,
-    75
-   ]
-  },
-  {
-   "leaf_id": 75,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_14",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    74,
-    76
-   ]
-  },
-  {
-   "leaf_id": 76,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_15",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    75,
-    77
-   ]
-  },
-  {
-   "leaf_id": 77,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_16",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    76,
-    78
-   ]
-  },
-  {
-   "leaf_id": 78,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_17",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    77,
-    79
-   ]
-  },
-  {
-   "leaf_id": 79,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_18",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    78,
-    80
-   ]
-  },
-  {
-   "leaf_id": 80,
-   "plant_id": 3,
-   "name": "SM_Leaflet_Placeholder_3_19",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    79
-   ]
-  },
-  {
-   "leaf_id": 81,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_00",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    82
-   ]
-  },
-  {
-   "leaf_id": 82,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_01",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    81,
-    83
-   ]
-  },
-  {
-   "leaf_id": 83,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_02",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    82,
-    84
-   ]
-  },
-  {
-   "leaf_id": 84,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_03",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    83,
-    85
-   ]
-  },
-  {
-   "leaf_id": 85,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_04",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    84,
-    86
-   ]
-  },
-  {
-   "leaf_id": 86,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_05",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    85,
-    87
-   ]
-  },
-  {
-   "leaf_id": 87,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_06",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    86,
-    88
-   ]
-  },
-  {
-   "leaf_id": 88,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_07",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    87,
-    89
-   ]
-  },
-  {
-   "leaf_id": 89,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_08",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    88,
-    90
-   ]
-  },
-  {
-   "leaf_id": 90,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_09",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    89,
-    91
-   ]
-  },
-  {
-   "leaf_id": 91,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_10",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    90,
-    92
-   ]
-  },
-  {
-   "leaf_id": 92,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_11",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    91,
-    93
-   ]
-  },
-  {
-   "leaf_id": 93,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_12",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    92,
-    94
-   ]
-  },
-  {
-   "leaf_id": 94,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_13",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    93,
-    95
-   ]
-  },
-  {
-   "leaf_id": 95,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_14",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    94,
-    96
-   ]
-  },
-  {
-   "leaf_id": 96,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_15",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    95,
-    97
-   ]
-  },
-  {
-   "leaf_id": 97,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_16",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    96,
-    98
-   ]
-  },
-  {
-   "leaf_id": 98,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_17",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    97,
-    99
-   ]
-  },
-  {
-   "leaf_id": 99,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_18",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    98,
-    100
-   ]
-  },
-  {
-   "leaf_id": 100,
-   "plant_id": 4,
-   "name": "SM_Leaflet_Placeholder_4_19",
-   "area_mm2": 1500.0,
-   "mm_per_uv": 45.0,
-   "neighbours": [
-    99
-   ]
-  }
- ]
+	"description": "Leaf registry exported from Unreal (ATomatoPlant). leaf_id = Custom Stencil value (1..255); area_mm2 = one side of the leaflet; mm_per_uv = millimeters per UV unit (sqrt of area, UV 0..1 per leaflet); neighbours = leaves of the same plant within the neighbour distance.",
+	"leaves": [
+		{
+			"leaf_id": 1,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet00",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				2,
+				3,
+				4
+			]
+		},
+		{
+			"leaf_id": 2,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet01",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				1,
+				3,
+				4
+			]
+		},
+		{
+			"leaf_id": 3,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet02",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				1,
+				2,
+				4,
+				5
+			]
+		},
+		{
+			"leaf_id": 4,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet03",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				1,
+				2,
+				3,
+				5
+			]
+		},
+		{
+			"leaf_id": 5,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet04",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				3,
+				4
+			]
+		},
+		{
+			"leaf_id": 6,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet05",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				7,
+				8,
+				9
+			]
+		},
+		{
+			"leaf_id": 7,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet06",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				6,
+				8,
+				9
+			]
+		},
+		{
+			"leaf_id": 8,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet07",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				6,
+				7,
+				9,
+				10
+			]
+		},
+		{
+			"leaf_id": 9,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet08",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				6,
+				7,
+				8,
+				10
+			]
+		},
+		{
+			"leaf_id": 10,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet09",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				8,
+				9
+			]
+		},
+		{
+			"leaf_id": 11,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet10",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				12,
+				13,
+				14
+			]
+		},
+		{
+			"leaf_id": 12,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet11",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				11,
+				13,
+				14
+			]
+		},
+		{
+			"leaf_id": 13,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet12",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				11,
+				12,
+				14,
+				15
+			]
+		},
+		{
+			"leaf_id": 14,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet13",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				11,
+				12,
+				13,
+				15
+			]
+		},
+		{
+			"leaf_id": 15,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet14",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				13,
+				14
+			]
+		},
+		{
+			"leaf_id": 16,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet15",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				17,
+				18,
+				19
+			]
+		},
+		{
+			"leaf_id": 17,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet16",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				16,
+				18,
+				19
+			]
+		},
+		{
+			"leaf_id": 18,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet17",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				16,
+				17,
+				19,
+				20
+			]
+		},
+		{
+			"leaf_id": 19,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet18",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				16,
+				17,
+				18,
+				20
+			]
+		},
+		{
+			"leaf_id": 20,
+			"plant_id": 0,
+			"name": "Plant00_Leaflet19",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				18,
+				19
+			]
+		},
+		{
+			"leaf_id": 21,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet00",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				22,
+				23,
+				24
+			]
+		},
+		{
+			"leaf_id": 22,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet01",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				21,
+				23,
+				24
+			]
+		},
+		{
+			"leaf_id": 23,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet02",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				21,
+				22,
+				24,
+				25
+			]
+		},
+		{
+			"leaf_id": 24,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet03",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				21,
+				22,
+				23,
+				25
+			]
+		},
+		{
+			"leaf_id": 25,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet04",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				23,
+				24
+			]
+		},
+		{
+			"leaf_id": 26,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet05",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				27,
+				28,
+				29
+			]
+		},
+		{
+			"leaf_id": 27,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet06",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				26,
+				28,
+				29
+			]
+		},
+		{
+			"leaf_id": 28,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet07",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				26,
+				27,
+				29,
+				30
+			]
+		},
+		{
+			"leaf_id": 29,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet08",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				26,
+				27,
+				28,
+				30
+			]
+		},
+		{
+			"leaf_id": 30,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet09",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				28,
+				29
+			]
+		},
+		{
+			"leaf_id": 31,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet10",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				32,
+				33,
+				34
+			]
+		},
+		{
+			"leaf_id": 32,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet11",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				31,
+				33,
+				34
+			]
+		},
+		{
+			"leaf_id": 33,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet12",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				31,
+				32,
+				34,
+				35
+			]
+		},
+		{
+			"leaf_id": 34,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet13",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				31,
+				32,
+				33,
+				35
+			]
+		},
+		{
+			"leaf_id": 35,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet14",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				33,
+				34
+			]
+		},
+		{
+			"leaf_id": 36,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet15",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				37,
+				38,
+				39
+			]
+		},
+		{
+			"leaf_id": 37,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet16",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				36,
+				38,
+				39
+			]
+		},
+		{
+			"leaf_id": 38,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet17",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				36,
+				37,
+				39,
+				40
+			]
+		},
+		{
+			"leaf_id": 39,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet18",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				36,
+				37,
+				38,
+				40
+			]
+		},
+		{
+			"leaf_id": 40,
+			"plant_id": 1,
+			"name": "Plant01_Leaflet19",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				38,
+				39
+			]
+		},
+		{
+			"leaf_id": 41,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet00",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				42,
+				43,
+				44
+			]
+		},
+		{
+			"leaf_id": 42,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet01",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				41,
+				43,
+				44
+			]
+		},
+		{
+			"leaf_id": 43,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet02",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				41,
+				42,
+				44,
+				45
+			]
+		},
+		{
+			"leaf_id": 44,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet03",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				41,
+				42,
+				43,
+				45
+			]
+		},
+		{
+			"leaf_id": 45,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet04",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				43,
+				44
+			]
+		},
+		{
+			"leaf_id": 46,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet05",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				47,
+				48,
+				49
+			]
+		},
+		{
+			"leaf_id": 47,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet06",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				46,
+				48,
+				49
+			]
+		},
+		{
+			"leaf_id": 48,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet07",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				46,
+				47,
+				49,
+				50
+			]
+		},
+		{
+			"leaf_id": 49,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet08",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				46,
+				47,
+				48,
+				50
+			]
+		},
+		{
+			"leaf_id": 50,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet09",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				48,
+				49
+			]
+		},
+		{
+			"leaf_id": 51,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet10",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				52,
+				53,
+				54
+			]
+		},
+		{
+			"leaf_id": 52,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet11",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				51,
+				53,
+				54
+			]
+		},
+		{
+			"leaf_id": 53,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet12",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				51,
+				52,
+				54,
+				55
+			]
+		},
+		{
+			"leaf_id": 54,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet13",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				51,
+				52,
+				53,
+				55
+			]
+		},
+		{
+			"leaf_id": 55,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet14",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				53,
+				54
+			]
+		},
+		{
+			"leaf_id": 56,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet15",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				57,
+				58,
+				59
+			]
+		},
+		{
+			"leaf_id": 57,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet16",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				56,
+				58,
+				59
+			]
+		},
+		{
+			"leaf_id": 58,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet17",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				56,
+				57,
+				59,
+				60
+			]
+		},
+		{
+			"leaf_id": 59,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet18",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				56,
+				57,
+				58,
+				60
+			]
+		},
+		{
+			"leaf_id": 60,
+			"plant_id": 2,
+			"name": "Plant02_Leaflet19",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				58,
+				59
+			]
+		},
+		{
+			"leaf_id": 61,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet00",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				62,
+				63,
+				64
+			]
+		},
+		{
+			"leaf_id": 62,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet01",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				61,
+				63,
+				64
+			]
+		},
+		{
+			"leaf_id": 63,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet02",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				61,
+				62,
+				64,
+				65
+			]
+		},
+		{
+			"leaf_id": 64,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet03",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				61,
+				62,
+				63,
+				65
+			]
+		},
+		{
+			"leaf_id": 65,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet04",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				63,
+				64
+			]
+		},
+		{
+			"leaf_id": 66,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet05",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				67,
+				68,
+				69
+			]
+		},
+		{
+			"leaf_id": 67,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet06",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				66,
+				68,
+				69
+			]
+		},
+		{
+			"leaf_id": 68,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet07",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				66,
+				67,
+				69,
+				70
+			]
+		},
+		{
+			"leaf_id": 69,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet08",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				66,
+				67,
+				68,
+				70
+			]
+		},
+		{
+			"leaf_id": 70,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet09",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				68,
+				69
+			]
+		},
+		{
+			"leaf_id": 71,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet10",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				72,
+				73,
+				74
+			]
+		},
+		{
+			"leaf_id": 72,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet11",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				71,
+				73,
+				74
+			]
+		},
+		{
+			"leaf_id": 73,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet12",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				71,
+				72,
+				74,
+				75
+			]
+		},
+		{
+			"leaf_id": 74,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet13",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				71,
+				72,
+				73,
+				75
+			]
+		},
+		{
+			"leaf_id": 75,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet14",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				73,
+				74
+			]
+		},
+		{
+			"leaf_id": 76,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet15",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				77,
+				78,
+				79
+			]
+		},
+		{
+			"leaf_id": 77,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet16",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				76,
+				78,
+				79
+			]
+		},
+		{
+			"leaf_id": 78,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet17",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				76,
+				77,
+				79,
+				80
+			]
+		},
+		{
+			"leaf_id": 79,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet18",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				76,
+				77,
+				78,
+				80
+			]
+		},
+		{
+			"leaf_id": 80,
+			"plant_id": 3,
+			"name": "Plant03_Leaflet19",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				78,
+				79
+			]
+		},
+		{
+			"leaf_id": 81,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet00",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				82,
+				83,
+				84
+			]
+		},
+		{
+			"leaf_id": 82,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet01",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				81,
+				83,
+				84
+			]
+		},
+		{
+			"leaf_id": 83,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet02",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				81,
+				82,
+				84,
+				85
+			]
+		},
+		{
+			"leaf_id": 84,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet03",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				81,
+				82,
+				83,
+				85
+			]
+		},
+		{
+			"leaf_id": 85,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet04",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				83,
+				84
+			]
+		},
+		{
+			"leaf_id": 86,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet05",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				87,
+				88,
+				89
+			]
+		},
+		{
+			"leaf_id": 87,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet06",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				86,
+				88,
+				89
+			]
+		},
+		{
+			"leaf_id": 88,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet07",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				86,
+				87,
+				89,
+				90
+			]
+		},
+		{
+			"leaf_id": 89,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet08",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				86,
+				87,
+				88,
+				90
+			]
+		},
+		{
+			"leaf_id": 90,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet09",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				88,
+				89
+			]
+		},
+		{
+			"leaf_id": 91,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet10",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				92,
+				93,
+				94
+			]
+		},
+		{
+			"leaf_id": 92,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet11",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				91,
+				93,
+				94
+			]
+		},
+		{
+			"leaf_id": 93,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet12",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				91,
+				92,
+				94,
+				95
+			]
+		},
+		{
+			"leaf_id": 94,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet13",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				91,
+				92,
+				93,
+				95
+			]
+		},
+		{
+			"leaf_id": 95,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet14",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				93,
+				94
+			]
+		},
+		{
+			"leaf_id": 96,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet15",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				97,
+				98,
+				99
+			]
+		},
+		{
+			"leaf_id": 97,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet16",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				96,
+				98,
+				99
+			]
+		},
+		{
+			"leaf_id": 98,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet17",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				96,
+				97,
+				99,
+				100
+			]
+		},
+		{
+			"leaf_id": 99,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet18",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				96,
+				97,
+				98,
+				100
+			]
+		},
+		{
+			"leaf_id": 100,
+			"plant_id": 4,
+			"name": "Plant04_Leaflet19",
+			"area_mm2": 2147.5999999999999,
+			"mm_per_uv": 46.299999999999997,
+			"neighbours": [
+				98,
+				99
+			]
+		}
+	]
 }

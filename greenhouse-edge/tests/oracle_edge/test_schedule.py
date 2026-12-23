@@ -66,3 +66,12 @@ def test_is_a_day_state_source_that_keeps_sprayed_lesions(schedule):
     day2 = source.next_day(frozenset())
     sprayed = {l.lesion_id for l in day2.lesions if l.sprayed}
     assert sprayed == {1}
+
+
+def test_schedule_matches_leaf_registry(schedule):
+    from world_model import LeafRegistry
+
+    registry = LeafRegistry.load(EDGE_ROOT / "config" / "leaf_ids.json")
+    for day in range(3):
+        for lesion in schedule.day_state(day).lesions:
+            assert registry[lesion.leaf_id].plant_id == lesion.plant_id

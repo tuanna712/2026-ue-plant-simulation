@@ -1,0 +1,134 @@
+"""Build Core/DA_PlantConfig and Maps/L_GreenhouseRow, check leaf ids, and export the leaf registry.
+
+Run headless (from the repo root):
+    UnrealEditor-Cmd greenhouse-sim/GreenhouseSim.uproject -run=pythonscript \
+        -script=make_greenhouse_row.py -unattended -nullrhi -nosplash -nosound
+Or in the editor: Tools > Execute Python Script.
+Re-running rebuilds the level from scratch; DA_PlantConfig is kept if it exists (edit it in the editor).
+Exits non-zero (in the commandlet) if a check fails.
+"""
+
+import unreal
+
+LEVEL = "/Game/GreenhouseSim/Maps/L_GreenhouseRow"
+CONFIG_DIR = "/Game/GreenhouseSim/Core"
+CONFIG_NAME = "DA_PlantConfig"
+NUM_PLANTS = 5
+PLANT_SPACING_CM = 50.0
+FLOOR_SIZE_M = (10.0, 4.0)
+
+assets = unreal.EditorAssetLibrary
+actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+
+def log(msg):
+    print(f"make_greenhouse_row: {msg}")
+
+
+def fail(msg):
+    unreal.log_error(f"make_greenhouse_row: {msg}")
+    raise RuntimeError(msg)
+
+
+def plant_config():
+    path = f"{CONFIG_DIR}/{CONFIG_NAME}"
+    if assets.does_asset_exist(path):
+        return assets.load_asset(path)
+    factory = unreal.DataAssetFactory()
+    factory.set_editor_property("data_asset_class", unreal.PlantConfig)
+    config = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        CONFIG_NAME, CONFIG_DIR, unreal.PlantConfig, factory
+    )
+    if config is None:
+        fail(f"could not create {path}")
+    assets.save_loaded_asset(config)
+    log(f"created {path}")
+    return config
+
+
+def spawn(cls, location, rotation=unreal.Rotator(0, 0, 0), label=None):
+    actor = actors.spawn_actor_from_class(cls, location, rotation)
+    if label:
+        actor.set_actor_label(label)
+    return actor
+
+
+def build_lighting():
+    sun = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 500), unreal.Rotator(0, -50, 30), "Sun")
+    sun.light_component.set_editor_property("atmosphere_sun_light", True)
+    sun.light_component.set_intensity(6.0)
+    spawn(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), label="SkyAtmosphere")
+    sky = spawn(unreal.SkyLight, unreal.Vector(0, 0, 300), label="SkyLight")
+    sky.light_component.set_editor_property("real_time_capture", True)
+    sky.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    spawn(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), label="HeightFog")
+
+
+def build_floor():
+    floor = spawn(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), label="Floor")
+    mesh = unreal.load_asset("/Engine/BasicShapes/Plane.Plane")  # 1 m x 1 m
+    floor.static_mesh_component.set_static_mesh(mesh)
+    floor.set_actor_scale3d(unreal.Vector(FLOOR_SIZE_M[0], FLOOR_SIZE_M[1], 1.0))
+
+
+def build_plants(config):
+    plants = []
+    start = -PLANT_SPACING_CM * (NUM_PLANTS - 1) / 2
+    for plant_id in range(NUM_PLANTS):
+        plant = spawn(
+            unreal.TomatoPlant,
+            unreal.Vector(start + plant_id * PLANT_SPACING_CM, 0, 0),
+            label=f"TomatoPlant_{plant_id:02d}",
+        )
+        plant.set_editor_property("config", config)
+        plant.set_plant_id(plant_id)
+        plants.append(plant)
+    return plants
+
+
+def check_plants(plants, config):
+    per_plant = config.get_editor_property("leaflets_per_plant")
+    seen = set()
+    for plant in plants:
+        plant_id = plant.get_plant_id()
+        leaflets = plant.identity.get_editor_property("leaflets")
+        if len(leaflets) != per_plant:
+            fail(f"plant {plant_id}: {len(leaflets)} leaflets, expected {per_plant}")
+        for index, info in enumerate(leaflets):
+            expected = plant_id * per_plant + index + 1
+            stencil = info.component.get_editor_property("custom_depth_stencil_value")
+            if info.leaf_id != expected or stencil != expected:
+                fail(f"plant {plant_id} leaflet {index}: leaf_id {info.leaf_id}, stencil {stencil}, expected {expected}")
+            if not info.component.get_editor_property("render_custom_depth"):
+                fail(f"plant {plant_id} leaflet {index}: custom depth is off")
+            seen.add(info.leaf_id)
+    if len(seen) != NUM_PLANTS * per_plant or max(seen) > 255:
+        fail(f"leaf ids not unique or above 255: {len(seen)} ids, max {max(seen)}")
+    log(f"{len(seen)} leaflets, leaf ids {min(seen)}..{max(seen)}, stencils match")
+
+
+def main():
+    config = plant_config()
+    world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
+    if world is None:
+        fail("could not create a blank map")
+    build_lighting()
+    build_floor()
+    plants = build_plants(config)
+    check_plants(plants, config)
+
+    # Unreal Python drops a bool return value and gives the out params; None when the call returned false.
+    result = unreal.LeafRegistryLibrary.export_leaf_registry(world, "")
+    if result is None:
+        fail("leaf registry export failed (see the LogPython / LogTemp lines above)")
+    error, count = result
+    if error or count == 0:
+        fail(f"leaf registry export failed: {error}")
+    log(f"wrote {count} leaflets to {unreal.LeafRegistryLibrary.default_export_path()}")
+
+    if not unreal.EditorLoadingAndSavingUtils.save_map(world, LEVEL):
+        fail(f"could not save {LEVEL}")
+    log(f"saved {LEVEL}")
+
+
+main()
