@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B5.1 (protocol golden files). B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** B5.4 (`USimBridgeSubsystem`). B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -47,6 +47,7 @@
 | 2026-12-24 | B2 | Stamps imported, `M_Leaf`, `ALesionManager` (Canvas stamping, schedule loader, editor buttons), geometric ground truth with occlusion traces. Found: editor builds compile static meshes async, so a just-loaded mesh has no collision until compilation finishes (tests wait for it); complex traces miss engine meshes at runtime, so GT traces simple collision. 9 automation tests (render check with Metal: GT box IoU > 0.6 with the drawn lesion), 148 Python tests pass |
 | 2026-12-24 | B3 | Simulated D435if: `SimFrame` (Unreal → REP 103, optical frame), D435 depth noise, `ASimCameraRig` (RGB, depth, stencil on one transform, sync readback ~15 ms), `M_PP_StencilView`, `D435Rig` in `L_GreenhouseRow`, `AGreenhouseGameMode`. Back-projection worst 0.48 mm (limit 3 mm); stencil 100% match with `leaf_ids.json` (B1.7 done). Surprises: captures need a persisted view state for post-process materials, shaders compile on first use, default pawn sphere in frames. 21 automation tests (Metal and headless), 148 Python tests pass. Async readback deferred (B5 lockstep blocks anyway). |
 | 2026-12-24 | B3 lighting | Dark leaflet undersides fixed: `FloorBounce` light (2 lux, no shadows) and Two Sided Foliage `M_Leaf`; `LevelView` checks leaflet brightness and repeatability. Runtime `r.DynamicGlobalIlluminationMethod` switch hangs the game at frame 1 (do not use). |
+| 2026-12-24 | B5.1–B5.3 | Protocol golden files (9, every type) shared by Python and C++; static libzmq 4.3.5 built from source (Homebrew's needs libsodium and macOS 26); own msgpack subset and zmq C API because cppzmq/msgpack-cxx need exceptions; `ProtocolCodec` re-encodes every golden file byte for byte. 25 automation tests (Metal and headless), 170 Python tests pass. |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -477,17 +478,17 @@ Unreal tasks are editor work: each step ends with a visible check instead of a u
 
 **Files:**
 - Create: `Plugins/SimBridge/SimBridge.uplugin`; `Source/SimBridge/SimBridge.Build.cs`; `Source/SimBridge/Public/ProtocolMessages.h` (USTRUCTs mirroring `messages.py`, grouped in one header on purpose), `Public/ProtocolCodec.h`, `Private/ProtocolCodec.cpp`, `Public/SimBridgeSubsystem.h`, `Private/SimBridgeSubsystem.cpp`, `Private/Tests/ProtocolCodecTest.cpp`
-- Create: `Source/ThirdParty/zmq/{include,lib/Mac}/`, `Source/ThirdParty/zmq/zmq.Build.cs`; `Source/ThirdParty/msgpack/include/` (header-only msgpack-cxx 9.0)
+- Create: `Source/ThirdParty/zmq/{include,lib/Mac}/`, `Source/ThirdParty/zmq/zmq.Build.cs`, `Source/ThirdParty/zmq/build_mac.sh`; `Source/SimBridge/Private/MsgPack.{h,cpp}` (own msgpack subset, replaces msgpack-cxx), `Private/SimBridgeModule.cpp`
 - Create: `greenhouse-edge/tools/write_protocol_golden.py`, `greenhouse-edge/tests/protocol/golden/*.bin`, `greenhouse-edge/tests/protocol/test_golden.py`
-- Modify: move `FDayStateMsg`/`FLesionGT` from B2 into `ProtocolMessages.h`
+- Modify: move `FDayStateMsg`/`FLesionGT` from B2 into `ProtocolMessages.h` (done: `LesionTypes.h` deleted, game module depends on `SimBridge`)
 
 **Interfaces:**
 - Consumes: `ASimCameraRig::CaptureFrame` (B3), `ALesionManager` (B2), profile endpoints.
 - Produces: `FProtocolCodec::Encode(const FFrameMsg&) -> TArray<TArray<uint8>>` (one overload per message) and `FProtocolCodec::Decode(const TArray<TArray<uint8>>&, FProtocolMessage& Out) -> bool` (`FProtocolMessage` = variant over the 7 structs; `false` + log on any check the Python decoder rejects). `USimBridgeSubsystem` (`UTickableWorldSubsystem`): binds sockets on world begin play, receive thread (`FRunnable`) queues decoded messages; `SendFrame(const FSimCapture&, const TArray<FLesionGT>&)`; lockstep wait for `AckMsg` with `ack_timeout_s`, resend on timeout; delegates `OnDetections`, `OnCommand`, `OnDayState`.
 
-- [ ] **Step B5.1:** Golden files: `write_protocol_golden.py` writes one encoded sample per message type to `tests/protocol/golden/<type>.bin` (parts length-prefixed); `test_golden.py` checks the files decode and equal a fresh encode (fails if the schema changes without regenerating).
-- [ ] **Step B5.2:** Package libzmq: copy `/opt/homebrew/lib/libzmq.5.dylib` to `ThirdParty/zmq/lib/Mac/`, `install_name_tool -id @rpath/libzmq.5.dylib`, headers + `zmq.hpp` (cppzmq) to `include/`. `zmq.Build.cs` adds the library and `RuntimeDependencies`. Copy msgpack-cxx headers. Check: `git check-attr filter` on the dylib prints `lfs`.
-- [ ] **Step B5.3:** Write `ProtocolMessages.h` and `ProtocolCodec`; automation test `SimBridge.Protocol.Golden` decodes every golden file and re-encodes it byte-identical. Run: Tools → Session Frontend → Automation → `SimBridge`. Expected: pass.
+- [x] **Step B5.1:** Golden files: `write_protocol_golden.py` writes one encoded sample per message type to `tests/protocol/golden/<type>.bin` (parts length-prefixed); `test_golden.py` checks the files decode and equal a fresh encode (fails if the schema changes without regenerating). Also checks the headers use only the msgpack forms the C++ writer emits, and that truncated files are rejected. `*.bin` marked binary in `.gitattributes`.
+- [x] **Step B5.2:** Package libzmq. *Changed from the original plan:* Homebrew's dylib links libsodium and targets macOS 26 (UE 5.9 targets 14.0), so `build_mac.sh` builds zeromq 4.3.5 from the sha256-checked release tarball as a static universal `lib/Mac/libzmq.a` (arm64 + x86_64, macOS 14.0, no libsodium/CURVE), plus `include/zmq.h` and `LICENSE` (MPL-2.0). No `RuntimeDependencies` needed. cppzmq and msgpack-cxx need C++ exceptions (off in Unreal), so SimBridge uses the zmq C API and its own msgpack subset (`MsgPack.{h,cpp}`). Check: `git check-attr filter` on `libzmq.a` prints `lfs`; `SimBridge.Zmq.Version` reports 4.3.5 and sends a message over inproc PUSH/PULL.
+- [x] **Step B5.3:** Write `ProtocolMessages.h` and `ProtocolCodec`; automation test `SimBridge.Protocol.Golden` decodes every golden file and re-encodes it byte-identical. Run: Tools → Session Frontend → Automation → `SimBridge`. Expected: pass. Also `SimBridge.Protocol.GoldenValues` (decoded values) and `SimBridge.Protocol.Reject` (wrong version, missing or mistyped field, unknown type, 3 parts, truncated or trailing header bytes, wrong blob sizes, non-unit quaternion, spray without duration, inverted box).
 - [ ] **Step B5.4:** `USimBridgeSubsystem` with sockets and receive thread; endpoints read from `Config/DefaultGame.ini` `[SimBridge]` (`SimToEdgeBind=tcp://*:5555`, `EdgeToSimBind=tcp://*:5556`, `AckTimeoutS=5.0`).
 - [ ] **Step B5.5:** Lockstep: each tick in Play, capture → send Frame + GT → wait for ack (game thread blocks up to the timeout, then resends and logs). Fixed time step 1/30 s.
 - [ ] **Step B5.6:** Debug overlay `UI/WBP_DebugOverlay` draws `DetectionsMsg` boxes on the camera view.

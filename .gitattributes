@@ -27,3 +27,6 @@
 *.so filter=lfs diff=lfs merge=lfs -text
 *.lib filter=lfs diff=lfs merge=lfs -text
 *.a filter=lfs diff=lfs merge=lfs -text
+
+# Binary test fixtures (protocol golden files)
+*.bin binary

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "LesionTypes.h"
+#include "ProtocolMessages.h"
 #include "LesionManager.generated.h"
 
 class ATomatoPlant;

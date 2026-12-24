@@ -1,0 +1,17 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "SimBridge",
+	"Description": "ZeroMQ + msgpack link between the greenhouse sim and the edge app (greenhouse-edge/docs/protocol-spec.md).",
+	"Category": "Simulation",
+	"CanContainContent": false,
+	"EnabledByDefault": true,
+	"Modules": [
+		{
+			"Name": "SimBridge",
+			"Type": "Runtime",
+			"LoadingPhase": "PreDefault"
+		}
+	]
+}

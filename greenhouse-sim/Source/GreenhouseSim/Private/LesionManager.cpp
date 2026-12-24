@@ -55,7 +55,7 @@ namespace
 			return false;
 		}
 		Out.Uv = FVector2D((*Uv)[0]->AsNumber(), (*Uv)[1]->AsNumber());
-		Out.RadiusMm = float(RadiusMm);
+		Out.RadiusMm = RadiusMm;
 		Json->TryGetBoolField(TEXT("sprayed"), Out.bSprayed);
 		return true;
 	}
