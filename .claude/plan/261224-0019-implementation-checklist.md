@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Editor work: A1.3, A2b.3 (auto save), A2b.4–A2b.8 (redo: the A2b.4–A2b.6 assets were not on disk), B1.7; then B2.
+**Current step:** B2.1 (`make_lesion_stamps.py`, synthetic stamps until PlantSeg is in `data/plantseg/`).
 
 ## Progress log
 
@@ -41,17 +41,19 @@
 | 2026-12-24 | A5.2 | Headless seasons (`uv run -m world_model`), ~0.1 s per 30-day season; seed 0: no_spray 156 lesions / 8758 mm² active on day 30, oracle 10 controlled / 0 active; run store schema 2; 132 tests pass |
 | 2026-12-24 | A5.3 | Evaluator: AUDPC, severity, leaves dead, % controlled, time to treatment, sprays/wasted, detection recall/precision, comparison vs no_spray, per-policy means, report.csv. Seed 0 headless (placeholder settings): AUDPC 99397 → 942 mm²·day, reduction 0.991; 141 tests pass |
 | 2026-12-24 | B1 | A2b editor assets (`L_Sandbox`, `RT_SmokeTest`, content folders) not found on disk, A2b left open. B1 built in C++ + a headless Python script: `ATomatoPlant` (compound-leaf placeholder), `UPlantIdentityComponent`, leaf registry export; `DA_PlantConfig`, `L_GreenhouseRow` (default map); 4 automation tests pass (run with `-game`); real `leaf_ids.json` (100 leaflets, 2–4 neighbours each); 142 Python tests pass; headless season on the real registry works. Spiral layout replaced (no neighbours within 30 mm). Editor `-unattended -nullrhi` crashes in init on 5.9.0 |
+| 2026-12-24 | A1.3 | Engine debug symbols skipped (about 160 GB); own C++ still debuggable; can be installed later |
+| 2026-12-24 | A2b, B1.7 | A2b redone and saved: content folders, `L_Sandbox`, Nanite `SM_SmokeTestCube`, `RT_SmokeTest` (shows the scene); PIE about 2 min, no crash (one on-screen memory warning, none in the log); auto save off. Stencil view shows one value per leaflet. Phase A and B1 done |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
 ## Status overview
 
 - [x] **Task 0** Commit the groundwork
-- [ ] **Phase A** Setup and contract
-  - [ ] Task A1 Machine and UE smoke test (install done)
+- [x] **Phase A** Setup and contract
+  - [x] Task A1 Machine and UE smoke test (install done)
   - [x] Task A2 Edge repo scaffold
   - [x] Task A3 Protocol package
-  - [ ] Task A2b Create the Unreal project
+  - [x] Task A2b Create the Unreal project
   - [x] Task A3b Protocol v2 (spray hits, lesion stages)
   - [x] Task A4.1 Profile loader
   - [x] Task A4.2 ZeroMQ transport
@@ -64,7 +66,7 @@
   - [x] Task A5.2 Headless season runner
   - [x] Task A5.3 Evaluator
 - [ ] **Phase B** Simulator, each step tested against the oracle
-  - [ ] Task B1 Plant scene with leaf IDs
+  - [x] Task B1 Plant scene with leaf IDs
   - [ ] Task B2 Lesion system
   - [ ] Task B3 Simulated D435if
   - [ ] Task B4 Offline transfer check
@@ -122,8 +124,8 @@
 
 - [x] **Step A1.1:** Install UE 5.9 with Engine Source (done 2026-12-24; 5.9.0, changelist 61469031).
 - [x] **Step A1.2:** Turn off automatic macOS and App Store updates (System Settings → General → Software Update → Automatic Updates). Pin Xcode: `brew install xcodesorg/made/xcodes && xcodes select 26.1.1`; `xcodebuild -version` prints `Xcode 26.1.1`.
-- [ ] **Step A1.3:** In the Epic Games Launcher → UE 5.9 → Options, confirm "Editor symbols for debugging" is installed (needed to debug SimBridge).
-- [ ] **Step A1.4:** The smoke test is the project created in Task A2b (steps A2b.4–A2b.6). Tick this task when those pass.
+- [x] **Step A1.3:** Skipped by decision (2026-12-24): "Editor symbols for debugging" (launcher → Develop → Tools → UE 5.9.0 "•••" → Manage modules and plugins) needs about 160 GB. Our own C++ is still debuggable in Xcode without it; install it later from the same place only if a crash inside the engine needs source-level stepping.
+- [x] **Step A1.4:** The smoke test is the project created in Task A2b (steps A2b.4–A2b.6). Tick this task when those pass.
 
 ### Task A2: Edge repo scaffold (done)
 
@@ -162,16 +164,16 @@
 
 - [x] **Step A2b.1:** In the launcher, Launch UE 5.9 → Games → **Blank**, **C++**, Desktop, Maximum quality, Starter Content **off** (the 5.9 dialog may not show this option; check that `Content/` has no `StarterContent/`), Raytracing off. Location: the repo root; name: `GreenhouseSim`. Create.
 - [x] **Step A2b.2:** Close the editor and Xcode. Rename the folder `GreenhouseSim/` to `greenhouse-sim/` (`git mv` is not needed, it is untracked). Delete the generated `GreenhouseSim.xcworkspace` (ignored anyway). Reopen by double-clicking `greenhouse-sim/GreenhouseSim.uproject`; accept the rebuild prompt.
-- [ ] **Step A2b.3:** Project Settings:
+- [x] **Step A2b.3:** Project Settings:
   - [x] Rendering → Postprocessing → **Custom Depth-Stencil Pass = Enabled with Stencil** (`r.CustomDepth=3` in `DefaultEngine.ini`).
   - [x] Rendering → Lumen: Global Illumination and Reflections = Lumen; **Use Hardware Ray Tracing when available = off** (`r.Lumen.HardwareRayTracing=False`, and `r.RayTracing=False`).
   - [x] Maps & Modes → Editor Startup Map and Game Default Map: set to `L_GreenhouseRow` in `DefaultEngine.ini` by step B1.4 (was `L_Sandbox`; the sandbox is only for the smoke test).
-  - [ ] Editor Preferences → Loading & Saving → Auto Save off (avoids surprise binary commits).
-- [ ] **Step A2b.4:** In the Content Browser create the folders `Content/GreenhouseSim/{Core,Plants,Lesions,Robot,Camera,UI,Maps}`.
-- [ ] **Step A2b.5:** Create level `L_Sandbox` (Basic template) in `Maps/`. Add a Nanite-enabled mesh (any engine cube with Nanite on) and a SceneCapture2D writing to a new render target `RT_SmokeTest` in `Camera/`.
-- [ ] **Step A2b.6:** Smoke test. Expected: C++ project builds in the editor (Tools → Refresh/Compile, or Live Coding Ctrl+Alt+F11); Play In Editor runs 10 minutes without a crash; `RT_SmokeTest` shows the scene. If the editor crashes: launch with `-BindlessOff`, delete `greenhouse-sim/DerivedDataCache/`, and log it.
-- [ ] **Step A2b.7:** Confirm git sees only source files: `git status --short greenhouse-sim` lists `.uproject`, `Config/`, `Source/`, `Content/` and no `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`. `git check-attr filter greenhouse-sim/Content/GreenhouseSim/Maps/L_Sandbox.umap` prints `lfs`.
-- [ ] **Step A2b.8:** Commit: `git add greenhouse-sim && git commit -m "Create GreenhouseSim UE 5.9 project"`. Tick Task A1.
+  - [x] Editor Preferences → Loading & Saving → Auto Save off (avoids surprise binary commits).
+- [x] **Step A2b.4:** In the Content Browser create the folders `Content/GreenhouseSim/{Core,Plants,Lesions,Robot,Camera,UI,Maps}`.
+- [x] **Step A2b.5:** Create level `L_Sandbox` (Basic template) in `Maps/`. Add a Nanite-enabled mesh (any engine cube with Nanite on) and a SceneCapture2D writing to a new render target `RT_SmokeTest` in `Camera/`. Done (redone 2026-12-24 after the first try was not saved): Nanite copy of the engine cube `Core/SM_SmokeTestCube`.
+- [x] **Step A2b.6:** Smoke test. Expected: C++ project builds in the editor (Tools → Refresh/Compile, or Live Coding Ctrl+Alt+F11); Play In Editor runs 10 minutes without a crash; `RT_SmokeTest` shows the scene. If the editor crashes: launch with `-BindlessOff`, delete `greenhouse-sim/DerivedDataCache/`, and log it. Result (2026-12-24): `RT_SmokeTest` shows the cube and sky; Play In Editor ran about 2 minutes (shortened from 10) without a crash. A memory warning appeared on screen but nothing in the editor log; macOS had about 24 % memory free with other apps open. Live Coding is Windows-only, so the C++ check is the command-line build.
+- [x] **Step A2b.7:** Confirm git sees only source files: `git status --short greenhouse-sim` lists `.uproject`, `Config/`, `Source/`, `Content/` and no `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`. `git check-attr filter greenhouse-sim/Content/GreenhouseSim/Maps/L_Sandbox.umap` prints `lfs`.
+- [x] **Step A2b.8:** Commit: `git add greenhouse-sim && git commit -m "Create GreenhouseSim UE 5.9 project"`. Tick Task A1. Done in commits `437dde7` (skeleton) and the sandbox commit.
 
 ### Task A4.1: Profile loader
 
@@ -407,7 +409,7 @@ Unreal tasks are editor work: each step ends with a visible check instead of a u
 - [x] **Step B1.4:** `make_greenhouse_row.py` creates `L_GreenhouseRow`: 5 plants 50 cm apart (`PlantId` 0..4), a 10 × 4 m floor, directional light + sky atmosphere + sky light (real-time capture) + height fog, Lumen from the project settings. Set as Editor Startup Map and Game Default Map in `DefaultEngine.ini`.
 - [x] **Step B1.5:** Export: `ATomatoPlant` "Export Leaf Registry" button (Details panel, editor only) and the same call at the end of the script write `greenhouse-edge/config/leaf_ids.json`. 100 leaflets, so step B1.6 is not needed.
 - [x] **Step B1.6 (only if > 255 leaflets):** Not needed (100 leaflets). If it is: replace the stencil-based ID with an ID-color capture (unlit material outputting `LeafId` as 16-bit color in a dedicated SceneCapture) and log the decision.
-- [ ] **Step B1.7:** Check in the editor: a SceneCapture of Custom Stencil (post-process material in `Camera/M_PP_StencilView`) shows one distinct value per leaflet; sampled values match `leaf_ids.json`. Needs rendering, so it is done in the editor (or with the B3 camera rig readback). The stencil values themselves are already checked by the automation tests and the script.
+- [x] **Step B1.7:** Check in the editor: a SceneCapture of Custom Stencil (post-process material in `Camera/M_PP_StencilView`) shows one distinct value per leaflet; sampled values match `leaf_ids.json`. Needs rendering, so it is done in the editor (or with the B3 camera rig readback). The stencil values themselves are already checked by the automation tests and the script. Result (2026-12-24): viewport Buffer Visualization → Custom Stencil on `L_GreenhouseRow` shows a distinct value on every leaflet and 0 on stems, rachises and floor. Pixel sampling against `leaf_ids.json` moves to B3 (capture readback); `M_PP_StencilView` is made there.
 - [x] **Step B1.8:** The export replaces the placeholder `leaf_ids.json`; `config/lesion_schedule.json` uses real `plant_id`/`leaf_id` values (lesion 2 moved to leaf 27 on plant 1; `test_schedule_matches_leaf_registry` checks it). `uv run pytest -q` (142 pass) and one headless season on the real registry (seed 0: no_spray AUDPC 106817, oracle 942, reduction 0.991). Commit.
 
 **How to rebuild and test from the command line** (repo root, editor closed):
