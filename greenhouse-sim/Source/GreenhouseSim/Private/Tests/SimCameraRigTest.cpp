@@ -29,17 +29,6 @@ using namespace GreenhouseSimTests;
 
 namespace
 {
-	void FinishCompiling()
-	{
-#if WITH_EDITOR
-		FAssetCompilingManager::Get().FinishAllCompilation();
-#endif
-		if (GShaderCompilingManager)
-		{
-			GShaderCompilingManager->FinishAllCompilation();
-		}
-	}
-
 	/** Unreal world direction of the ray through pixel position (U, V) (pixel-corner origin). */
 	FVector PixelRay(const FSimCapture& Frame, double U, double V)
 	{

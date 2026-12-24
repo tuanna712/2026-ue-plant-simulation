@@ -35,17 +35,6 @@ namespace
 		FFileHelper::SaveArrayToFile(Png, *Path);
 	}
 
-	void FinishCompiling()
-	{
-#if WITH_EDITOR
-		FAssetCompilingManager::Get().FinishAllCompilation();
-#endif
-		if (GShaderCompilingManager)
-		{
-			GShaderCompilingManager->FinishAllCompilation();
-		}
-	}
-
 	bool IsLesionColor(const FColor& C) { return C.R > C.G + 20; } // brown or dark ring; leaf green and halo fail
 }
 

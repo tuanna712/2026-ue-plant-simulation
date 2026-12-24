@@ -64,12 +64,15 @@ def build_lighting():
     sun = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 500), unreal.Rotator(0, -50, 30), "Sun")
     sun.light_component.set_editor_property("atmosphere_sun_light", True)
     sun.light_component.set_intensity(SUN_LUX)
+    # The sun, not the floor bounce, lights translucency and volumetric fog (two equal priorities warn on screen).
+    sun.light_component.set_editor_property("forward_shading_priority", 1)
     # Floor bounce: a greenhouse floor reflects sunlight up onto leaf undersides, which the sky light alone leaves
     # nearly black. A weak shadowless light from below stands in for it (B3 lighting check: LevelView test).
     bounce = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 20), unreal.Rotator(0, 60, 210), "FloorBounce")
     bounce.light_component.set_intensity(FLOOR_BOUNCE_LUX)
     bounce.light_component.set_editor_property("cast_shadows", False)
     bounce.light_component.set_editor_property("atmosphere_sun_light", False)
+    bounce.light_component.set_editor_property("forward_shading_priority", 0)
     spawn(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), label="SkyAtmosphere")
     sky = spawn(unreal.SkyLight, unreal.Vector(0, 0, 300), label="SkyLight")
     sky.light_component.set_editor_property("real_time_capture", True)

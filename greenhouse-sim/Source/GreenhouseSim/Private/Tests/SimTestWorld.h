@@ -2,9 +2,11 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "AssetCompilingManager.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
+#include "ShaderCompiler.h"
 #include "TomatoPlant.h"
 
 namespace GreenhouseSimTests
@@ -16,6 +18,18 @@ namespace GreenhouseSimTests
 	{
 		Test.AddInfo(Text);
 		UE_LOG(LogTemp, Display, TEXT("[%s] %s"), *Test.GetTestFullName(), *Text);
+	}
+
+	/** Finish compiling assets and shaders, so the next render uses the real materials. */
+	inline void FinishCompiling()
+	{
+#if WITH_EDITOR
+		FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+		if (GShaderCompilingManager)
+		{
+			GShaderCompilingManager->FinishAllCompilation();
+		}
 	}
 
 	/** A throwaway game world for one test. */

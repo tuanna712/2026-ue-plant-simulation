@@ -7,12 +7,12 @@ using namespace GreenhouseSimTests;
 
 namespace
 {
-	const FSimIntrinsics K = FSimIntrinsics::FromHorizontalFov(848, 480, 69.0);
+	const FSimIntrinsics NoiseK = FSimIntrinsics::FromHorizontalFov(848, 480, 69.0);
 
 	TArray<uint16> FlatPlane(uint16 ZMm)
 	{
 		TArray<uint16> Depth;
-		Depth.Init(ZMm, K.Width * K.Height);
+		Depth.Init(ZMm, NoiseK.Width * NoiseK.Height);
 		return Depth;
 	}
 
@@ -21,15 +21,15 @@ namespace
 	{
 		const FVector Normal(FMath::Sin(FMath::DegreesToRadians(TiltDeg)), 0.0, FMath::Cos(FMath::DegreesToRadians(TiltDeg)));
 		TArray<uint16> Depth;
-		Depth.SetNumZeroed(K.Width * K.Height);
-		for (int32 V = 0; V < K.Height; ++V)
+		Depth.SetNumZeroed(NoiseK.Width * NoiseK.Height);
+		for (int32 V = 0; V < NoiseK.Height; ++V)
 		{
-			for (int32 U = 0; U < K.Width; ++U)
+			for (int32 U = 0; U < NoiseK.Width; ++U)
 			{
-				const FVector Ray = K.BackProject(U + 0.5, V + 0.5, 1.0);
+				const FVector Ray = NoiseK.BackProject(U + 0.5, V + 0.5, 1.0);
 				const double Along = FVector::DotProduct(Normal, Ray);
 				const double Z = Along > 1e-6 ? Normal.Z * Z0Mm / Along : 0.0;
-				Depth[V * K.Width + U] = Z > 0.0 && Z < 3000.0 ? uint16(FMath::RoundToInt(Z)) : 0;
+				Depth[V * NoiseK.Width + U] = Z > 0.0 && Z < 3000.0 ? uint16(FMath::RoundToInt(Z)) : 0;
 			}
 		}
 		return Depth;
@@ -56,11 +56,11 @@ namespace
 	double CentreHoleFraction(const TArray<uint16>& Clean, const TArray<uint16>& Noisy)
 	{
 		int32 Valid = 0, Holes = 0;
-		for (int32 V = 1; V < K.Height - 1; ++V)
+		for (int32 V = 1; V < NoiseK.Height - 1; ++V)
 		{
 			for (int32 U = 420; U <= 428; ++U)
 			{
-				const int32 Index = V * K.Width + U;
+				const int32 Index = V * NoiseK.Width + U;
 				if (Clean[Index] > 0)
 				{
 					++Valid;
@@ -79,11 +79,11 @@ bool FDepthNoiseSigmaTest::RunTest(const FString& Parameters)
 	for (const uint16 Z : {uint16(500), uint16(1000), uint16(2000)})
 	{
 		TArray<uint16> Depth = FlatPlane(Z);
-		FDepthNoise::Apply(Settings, K, 1, Depth);
+		FDepthNoise::Apply(Settings, NoiseK, 1, Depth);
 		double Mean = 0.0, Sigma = 0.0;
 		MeanAndSigma(Depth, Mean, Sigma);
 		// Rounding to whole mm adds a variance of 1/12 mm^2.
-		const double Expected = FMath::Sqrt(FMath::Square(FDepthNoise::SigmaMm(Settings, Z, K.Width)) + 1.0 / 12.0);
+		const double Expected = FMath::Sqrt(FMath::Square(FDepthNoise::SigmaMm(Settings, Z, NoiseK.Width)) + 1.0 / 12.0);
 		Note(*this, FString::Printf(TEXT("z %d mm: mean %.2f, sigma %.2f mm (model %.2f)"), Z, Mean, Sigma, Expected));
 		TestTrue(FString::Printf(TEXT("sigma at %d mm within 10%% of the model"), Z), FMath::Abs(Sigma - Expected) < 0.1 * Expected);
 		TestTrue(FString::Printf(TEXT("no bias at %d mm"), Z), FMath::Abs(Mean - Z) < 0.05 * Expected + 0.05);
@@ -100,7 +100,7 @@ bool FDepthNoiseHolesTest::RunTest(const FString& Parameters)
 	{
 		const TArray<uint16> Clean = TiltedPlane(1000.0, Tilt);
 		TArray<uint16> Noisy = Clean;
-		FDepthNoise::Apply(Settings, K, 3, Noisy);
+		FDepthNoise::Apply(Settings, NoiseK, 3, Noisy);
 		const double Fraction = CentreHoleFraction(Clean, Noisy);
 		Note(*this, FString::Printf(TEXT("tilt %.0f deg: %.1f%% holes at the image centre"), Tilt, 100.0 * Fraction));
 		if (Tilt < 60.0)
@@ -116,7 +116,7 @@ bool FDepthNoiseHolesTest::RunTest(const FString& Parameters)
 	// Too close gives no depth; missing depth stays missing.
 	TArray<uint16> Close = FlatPlane(150);
 	Close[0] = 0;
-	FDepthNoise::Apply(Settings, K, 1, Close);
+	FDepthNoise::Apply(Settings, NoiseK, 1, Close);
 	TestTrue(TEXT("closer than min range is 0"), !Close.ContainsByPredicate([](uint16 Z) { return Z != 0; }));
 	return true;
 }
@@ -128,16 +128,16 @@ bool FDepthNoiseSwitchTest::RunTest(const FString& Parameters)
 	const TArray<uint16> Clean = TiltedPlane(800.0, 75.0);
 
 	TArray<uint16> A = Clean, B = Clean, C = Clean;
-	FDepthNoise::Apply(Settings, K, 7, A);
-	FDepthNoise::Apply(Settings, K, 7, B);
-	FDepthNoise::Apply(Settings, K, 8, C);
+	FDepthNoise::Apply(Settings, NoiseK, 7, A);
+	FDepthNoise::Apply(Settings, NoiseK, 7, B);
+	FDepthNoise::Apply(Settings, NoiseK, 8, C);
 	TestTrue(TEXT("same seed and frame, same output"), A == B);
 	TestTrue(TEXT("other frame, other noise"), A != C);
 	TestTrue(TEXT("noise changes the image"), A != Clean);
 
 	Settings.bEnabled = false;
 	TArray<uint16> Off = Clean;
-	FDepthNoise::Apply(Settings, K, 7, Off);
+	FDepthNoise::Apply(Settings, NoiseK, 7, Off);
 	TestTrue(TEXT("disabled leaves depth unchanged"), Off == Clean);
 	return true;
 }
