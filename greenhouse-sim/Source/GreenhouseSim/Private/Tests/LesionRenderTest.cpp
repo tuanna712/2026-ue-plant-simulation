@@ -166,7 +166,7 @@ bool FLesionRenderTest::RunTest(const FString& Parameters)
 	const FBox2D Overlap = GtBox.Overlap(Seen);
 	const double Inter = Overlap.bIsValid ? Overlap.GetArea() : 0.0;
 	const double IoU = Inter / (GtBox.GetArea() + Seen.GetArea() - Inter);
-	AddInfo(FString::Printf(TEXT("GT box %s, lesion pixels box %s, IoU %.2f, size %d vs %d pixels"), *GtBox.ToString(), *Seen.ToString(), IoU, A->SizePx, Count));
+	Note(*this, FString::Printf(TEXT("GT box %s, lesion pixels box %s, IoU %.2f, size %d vs %d pixels"), *GtBox.ToString(), *Seen.ToString(), IoU, A->SizePx, Count));
 	TestTrue(FString::Printf(TEXT("GT box matches the drawn lesion (IoU %.2f)"), IoU), IoU > 0.6);
 	TestTrue(FString::Printf(TEXT("size_px %d near lesion pixels %d"), A->SizePx, Count), A->SizePx > Count * 0.6 && A->SizePx < Count * 1.6);
 	return true;

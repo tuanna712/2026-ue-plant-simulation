@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B3.1 (`UnrealToRos` conversion and its automation test), then B3.2–B3.4 (camera rig, depth noise, back-projection check).
+**Current step:** B4 needs the D-FINE-N weights and PlantSeg (B4.1); if they are not there yet, skip to B5.1 (protocol golden files). Before B4, look at the scene lighting (dark leaflet undersides, see B3 notes).
 
 ## Progress log
 
@@ -45,6 +45,7 @@
 | 2026-12-24 | A2b, B1.7 | A2b redone and saved: content folders, `L_Sandbox`, Nanite `SM_SmokeTestCube`, `RT_SmokeTest` (shows the scene); PIE about 2 min, no crash (one on-screen memory warning, none in the log); auto save off. Stencil view shows one value per leaflet. Phase A and B1 done |
 | 2026-12-24 | B2.1 | Lesion stamp tool (PlantSeg train split only, synthetic stand-ins), fixed 0.72 opaque-size rule shared with Unreal; 30 synthetic stamps; 148 tests pass |
 | 2026-12-24 | B2 | Stamps imported, `M_Leaf`, `ALesionManager` (Canvas stamping, schedule loader, editor buttons), geometric ground truth with occlusion traces. Found: editor builds compile static meshes async, so a just-loaded mesh has no collision until compilation finishes (tests wait for it); complex traces miss engine meshes at runtime, so GT traces simple collision. 9 automation tests (render check with Metal: GT box IoU > 0.6 with the drawn lesion), 148 Python tests pass |
+| 2026-12-24 | B3 | Simulated D435if: `SimFrame` (Unreal → REP 103, optical frame), D435 depth noise, `ASimCameraRig` (RGB, depth, stencil on one transform, sync readback ~15 ms), `M_PP_StencilView`, `D435Rig` in `L_GreenhouseRow`, `AGreenhouseGameMode`. Back-projection worst 0.48 mm (limit 3 mm); stencil 100% match with `leaf_ids.json` (B1.7 done). Surprises: captures need a persisted view state for post-process materials, shaders compile on first use, default pawn sphere in frames. 21 automation tests (Metal and headless), 148 Python tests pass. Async readback deferred (B5 lockstep blocks anyway). |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -70,7 +71,7 @@
 - [ ] **Phase B** Simulator, each step tested against the oracle
   - [x] Task B1 Plant scene with leaf IDs
   - [x] Task B2 Lesion system
-  - [ ] Task B3 Simulated D435if
+  - [x] Task B3 Simulated D435if
   - [ ] Task B4 Offline transfer check
   - [ ] Task B5 SimBridge plugin and lockstep
   - [ ] Task B6 Arm and spray
@@ -411,7 +412,7 @@ Unreal tasks are editor work: each step ends with a visible check instead of a u
 - [x] **Step B1.4:** `make_greenhouse_row.py` creates `L_GreenhouseRow`: 5 plants 50 cm apart (`PlantId` 0..4), a 10 × 4 m floor, directional light + sky atmosphere + sky light (real-time capture) + height fog, Lumen from the project settings. Set as Editor Startup Map and Game Default Map in `DefaultEngine.ini`.
 - [x] **Step B1.5:** Export: `ATomatoPlant` "Export Leaf Registry" button (Details panel, editor only) and the same call at the end of the script write `greenhouse-edge/config/leaf_ids.json`. 100 leaflets, so step B1.6 is not needed.
 - [x] **Step B1.6 (only if > 255 leaflets):** Not needed (100 leaflets). If it is: replace the stencil-based ID with an ID-color capture (unlit material outputting `LeafId` as 16-bit color in a dedicated SceneCapture) and log the decision.
-- [x] **Step B1.7:** Check in the editor: a SceneCapture of Custom Stencil (post-process material in `Camera/M_PP_StencilView`) shows one distinct value per leaflet; sampled values match `leaf_ids.json`. Needs rendering, so it is done in the editor (or with the B3 camera rig readback). The stencil values themselves are already checked by the automation tests and the script. Result (2026-12-24): viewport Buffer Visualization → Custom Stencil on `L_GreenhouseRow` shows a distinct value on every leaflet and 0 on stems, rachises and floor. Pixel sampling against `leaf_ids.json` moves to B3 (capture readback); `M_PP_StencilView` is made there.
+- [x] **Step B1.7:** Check in the editor: a SceneCapture of Custom Stencil (post-process material in `Camera/M_PP_StencilView`) shows one distinct value per leaflet; sampled values match `leaf_ids.json`. Needs rendering, so it is done in the editor (or with the B3 camera rig readback). The stencil values themselves are already checked by the automation tests and the script. Result (2026-12-24): viewport Buffer Visualization → Custom Stencil on `L_GreenhouseRow` shows a distinct value on every leaflet and 0 on stems, rachises and floor. Pixel sampling against `leaf_ids.json` moves to B3 (capture readback); `M_PP_StencilView` is made there. Done in B3.5: the rig's stencil image matches `leaf_ids.json` on every sampled pixel.
 - [x] **Step B1.8:** The export replaces the placeholder `leaf_ids.json`; `config/lesion_schedule.json` uses real `plant_id`/`leaf_id` values (lesion 2 moved to leaf 27 on plant 1; `test_schedule_matches_leaf_registry` checks it). `uv run pytest -q` (142 pass) and one headless season on the real registry (seed 0: no_spray AUDPC 106817, oracle 942, reduction 0.991). Commit.
 
 **How to rebuild and test from the command line** (repo root, editor closed):
@@ -439,17 +440,27 @@ Unreal tasks are editor work: each step ends with a visible check instead of a u
 
 ### Task B3: Simulated D435if
 
-**Files:** `Camera/BP_D435Rig`; C++ `Source/GreenhouseSim/{Public,Private}/SimCameraRig.{h,cpp}`, `DepthNoise.{h,cpp}`; automation test `Source/GreenhouseSim/Private/Tests/SimCameraRigTest.cpp`
+**Files:** C++ `Source/GreenhouseSim/{Public,Private}/SimFrame.{h,cpp}` (`FSimIntrinsics`, `SimFrame::` conversions), `DepthNoise.{h,cpp}`, `SimCameraRig.{h,cpp}`, `GreenhouseGameMode.{h,cpp}`; automation tests `Private/Tests/{SimFrameTest,DepthNoiseTest,SimCameraRigTest}.cpp`; editor script `Content/Python/make_camera_assets.py` → `Camera/M_PP_StencilView`. No `Camera/BP_D435Rig`: the C++ actor is placed directly (`D435Rig` in `L_GreenhouseRow`, added by `make_greenhouse_row.py`).
 
 **Interfaces:**
-- Produces: `ASimCameraRig` with RGB and depth `USceneCaptureComponent2D` sharing one transform (depth aligned to RGB). `CaptureFrame(int32 FrameId) -> FSimCapture` (`TArray<uint8> Rgb`, `TArray<uint16> DepthMm`, `FSimIntrinsics RgbK, DepthK`, `FTransform OpticalPose` in ROS world frame). Async readback (`FRHIGPUTextureReadback`). Settings from profile values: HFOV 69°, VFOV 42°, depth 848×480, noise on/off.
-- Produces: `SimFrame::UnrealToRos(const FTransform&) -> FTransform` conversion (cm → m, left-handed → REP 103, camera → optical frame).
+- Produces: `ASimCameraRig` with RGB (`SCS_FinalColorLDR`, fixed exposure `ExposureEv100` = 1.0), depth (`SCS_SceneDepth` → `uint16` mm) and stencil (`SCS_FinalColorHDR` + `M_PP_StencilView` → leaf id) `USceneCaptureComponent2D`s on one transform, so depth and stencil are aligned to RGB. `CaptureFrame(int32 FrameId) -> FSimCapture` (`TArray<uint8> Rgb` H·W·3 RGB order, `TArray<uint16> DepthMm`, `TArray<uint8> Stencil` (empty if not valid), `FSimIntrinsics RgbK, DepthK`, `FTransform OpticalPose` in the ROS world, `FTransform UnrealPose` for ground truth, `CaptureMs`). Readback is synchronous (`FlushRenderingCommands` + `ReadPixels`): about 15 ms for 848×480 on the M5 Pro, and B5's lockstep blocks per frame anyway; switch to `FRHIGPUTextureReadback` only if B5 needs the time. Defaults match `dev_mac.yaml` (HFOV 69°, 848×480 → VFOV 42.5°, depth noise on); SimBridge passes profile values in B5.
+- Produces: `SimFrame::UnrealToRosPosition`, `UnrealToRosDirection`, `UnrealToRos(const FTransform&)` (body frame), `UnrealCameraToRosOptical(const FTransform&)` (cm → m, left-handed → REP 103, camera → optical frame z forward, x right, y down). `FSimIntrinsics::FromHorizontalFov`, `BackProject(u, v, depth_m)` (pixel-corner origin, as in `FGroundTruthView::Project`).
+- Produces: `FDepthNoiseSettings` / `FDepthNoise::Apply` (D435 at 848×480: σ = z²·0.08 / (focal·50 mm) with an 87° stereo HFOV, 0 below 195 mm, holes from 70° grazing growing linearly to all at 90°, seeded per frame).
 
-- [ ] **Step B3.1:** Write the `UnrealToRos` conversion and an automation test with known poses (Unreal +X forward 100 cm → ROS x = 1.0 m; Unreal +Y 100 cm (right) → ROS y = −1.0 m; camera looking along Unreal +X → optical z along ROS +x).
-- [ ] **Step B3.2:** Build `ASimCameraRig`: RGB capture (`SCS_FinalColorLDR`), depth capture (`SCS_SceneDepth`, converted to mm, `uint16`, 0 beyond 10 m).
-- [ ] **Step B3.3:** Depth noise model (D435-like: σ grows with z², random holes at grazing angles), switchable.
-- [ ] **Step B3.4:** Check: noise off, back-project the center pixel of a known leaflet → within 3 mm of the mesh point (log the number).
-- [ ] **Step B3.5:** Commit.
+- [x] **Step B3.1:** Write the `UnrealToRos` conversion and an automation test with known poses (Unreal +X forward 100 cm → ROS x = 1.0 m; Unreal +Y 100 cm (right) → ROS y = −1.0 m; camera looking along Unreal +X → optical z along ROS +x). Tests `GreenhouseSim.Camera.{UnrealToRosKnownPoses, UnrealToRosRoundTrip, Intrinsics}`: known poses, yaw 90° → optical z along ROS −y, 200 random poses round-trip within 1e-14 m, right-handed unit quaternions, back-projection inverts the ground-truth projection.
+- [x] **Step B3.2:** Build `ASimCameraRig`: RGB capture (`SCS_FinalColorLDR`), depth capture (`SCS_SceneDepth`, converted to mm, `uint16`, 0 beyond 10 m). Temporal AA, motion blur and screen percentage off on all captures (one-shot captures, no upscale blur). Tests `DepthCmToMm`, `RigDefaults` (headless) and `LevelView` (with `-game`, on the `D435Rig` in `L_GreenhouseRow`: mean luma 66, 0% saturated).
+- [x] **Step B3.3:** Depth noise model (D435-like: σ grows with z², random holes at grazing angles), switchable. Tests `DepthNoiseSigma` (σ 0.94 / 3.59 / 14.3 mm at 0.5 / 1 / 2 m, within 1% of the model, no bias), `DepthNoiseHoles` (0% holes at 0° and 30°, 51.8% at 80°; below min range → 0), `DepthNoiseSwitchAndSeed`.
+- [x] **Step B3.4:** Check: noise off, back-project the center pixel of a known leaflet → within 3 mm of the mesh point (log the number). Test `BackProjection` (camera 30 cm from leaflet 20, mesh point from a line trace through the same pixel): centre 0.09 mm, 81 pixels median 0.17 mm, worst 0.48 mm; 0 of 5607 empty-ray pixels have depth.
+- [x] **Step B3.5 (B1.7 pixel check):** Stencil image: `M_PP_StencilView` (post process, replaces the tonemapper) writes CustomStencil / 255 where the leaflet is the nearest surface (custom depth ≤ scene depth + 0.5 cm; the custom depth pass draws leaflets alone, so stems would otherwise not hide them). Test `StencilMatchesLeafRegistry` (two plants, every 4th pixel traced, ids looked up in `leaf_ids.json` by plant and name): 25440/25440 samples match, 1050/1050 on leaflets, 39 leaf ids seen; `StencilToIds` (headless) checks the decoder rejects anything that is not k/255 on equal channels.
+- [x] **Step B3.6:** Commit.
+
+**Run the B3 tests** (repo root, editor closed): after building, `UnrealEditor-Cmd greenhouse-sim/GreenhouseSim.uproject -game -ExecCmds="Automation RunTests GreenhouseSim.Camera; Quit" -unattended -RenderOffscreen -windowed -ResX=640 -ResY=360 -nosound -stdout`. With `-nullrhi` the render tests skip themselves. Images for a look: `greenhouse-sim/Saved/CameraRigCheck/{rgb,depth,stencil}.png`, `Level/`, `StencilScene/`. Rebuild the stencil material with the B1 `-run=pythonscript` command and `make_camera_assets.py`.
+
+**Found on the way (engine behaviour to keep in mind):**
+- A scene capture applies post-process materials only with `bAlwaysPersistRenderingState` (no view state otherwise; `UMaterialInterface::OverrideBlendableSettings` returns early).
+- Uncooked runs compile a material's shaders on first use and draw the default post-process material (scene colour) until then. The rig renders the stencil once and waits for the shader compiler before its first stencil frame, and drops (with a warning) any stencil frame that is not an id image.
+- In `-game` the engine's default game mode spawns `DefaultPawn` (a 35 cm sphere) at the origin, which showed up in frames; `AGreenhouseGameMode` (spectator pawn, no mesh) is now `GlobalDefaultGameMode`.
+- In `L_GreenhouseRow` the leaflet undersides render nearly black (6 lux sun from above, sky light just after load). Look at the lighting before B4, where image realism matters.
 
 ### Task B4: Offline transfer check
 

@@ -5,7 +5,8 @@ Run headless (from the repo root):
         -script=make_greenhouse_row.py -unattended -nullrhi -nosplash -nosound
 Or in the editor: Tools > Execute Python Script.
 Re-running rebuilds the level from scratch; DA_PlantConfig is kept if it exists (edit it in the editor).
-Run make_lesion_assets.py first so the lesion manager gets the stamps and leaflets use M_Leaf.
+Run make_lesion_assets.py first so the lesion manager gets the stamps and leaflets use M_Leaf,
+and make_camera_assets.py so the camera rig (D435Rig) finds its stencil material.
 Exits non-zero (in the commandlet) if a check fails.
 """
 
@@ -19,6 +20,7 @@ SHOW_SCHEDULE_DAY = 2  # lesion_schedule.json day shown in the editor and on Pla
 NUM_PLANTS = 5
 PLANT_SPACING_CM = 50.0
 FLOOR_SIZE_M = (10.0, 4.0)
+CAMERA_POSE_CM = (0.0, -50.0, 45.0)  # D435 rig: beside the middle plant, looking across the row (+Y)
 
 assets = unreal.EditorAssetLibrary
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -105,6 +107,12 @@ def build_lesion_manager():
     return manager
 
 
+def build_camera():
+    rig = spawn(unreal.SimCameraRig, unreal.Vector(*CAMERA_POSE_CM), unreal.Rotator(0, 0, 90), "D435Rig")
+    log(f"camera rig at {CAMERA_POSE_CM} cm, looking along +Y")
+    return rig
+
+
 def check_plants(plants, config):
     per_plant = config.get_editor_property("leaflets_per_plant")
     seen = set()
@@ -136,6 +144,7 @@ def main():
     plants = build_plants(config)
     check_plants(plants, config)
     build_lesion_manager()
+    build_camera()
 
     # Unreal Python drops a bool return value and gives the out params; None when the call returned false.
     result = unreal.LeafRegistryLibrary.export_leaf_registry(world, "")

@@ -11,6 +11,13 @@ namespace GreenhouseSimTests
 {
 	constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
 
+	/** AddInfo that also goes to the log, so command-line runs show measured numbers. */
+	inline void Note(FAutomationTestBase& Test, const FString& Text)
+	{
+		Test.AddInfo(Text);
+		UE_LOG(LogTemp, Display, TEXT("[%s] %s"), *Test.GetTestFullName(), *Text);
+	}
+
 	/** A throwaway game world for one test. */
 	struct FTestWorld
 	{
