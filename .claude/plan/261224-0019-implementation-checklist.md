@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B2.2 (import stamps), B2.3–B2.5 (leaf material, `ALesionManager`, ground truth).
+**Current step:** B3.1 (`UnrealToRos` conversion and its automation test), then B3.2–B3.4 (camera rig, depth noise, back-projection check).
 
 ## Progress log
 
@@ -44,6 +44,7 @@
 | 2026-12-24 | A1.3 | Engine debug symbols skipped (about 160 GB); own C++ still debuggable; can be installed later |
 | 2026-12-24 | A2b, B1.7 | A2b redone and saved: content folders, `L_Sandbox`, Nanite `SM_SmokeTestCube`, `RT_SmokeTest` (shows the scene); PIE about 2 min, no crash (one on-screen memory warning, none in the log); auto save off. Stencil view shows one value per leaflet. Phase A and B1 done |
 | 2026-12-24 | B2.1 | Lesion stamp tool (PlantSeg train split only, synthetic stand-ins), fixed 0.72 opaque-size rule shared with Unreal; 30 synthetic stamps; 148 tests pass |
+| 2026-12-24 | B2 | Stamps imported, `M_Leaf`, `ALesionManager` (Canvas stamping, schedule loader, editor buttons), geometric ground truth with occlusion traces. Found: editor builds compile static meshes async, so a just-loaded mesh has no collision until compilation finishes (tests wait for it); complex traces miss engine meshes at runtime, so GT traces simple collision. 9 automation tests (render check with Metal: GT box IoU > 0.6 with the drawn lesion), 148 Python tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -68,7 +69,7 @@
   - [x] Task A5.3 Evaluator
 - [ ] **Phase B** Simulator, each step tested against the oracle
   - [x] Task B1 Plant scene with leaf IDs
-  - [ ] Task B2 Lesion system
+  - [x] Task B2 Lesion system
   - [ ] Task B3 Simulated D435if
   - [ ] Task B4 Offline transfer check
   - [ ] Task B5 SimBridge plugin and lockstep
@@ -420,19 +421,21 @@ Unreal tasks are editor work: each step ends with a visible check instead of a u
 
 ### Task B2: Lesion system
 
-**Files:** `greenhouse-edge/tools/make_lesion_stamps.py`, `greenhouse-edge/tests/tools/test_make_lesion_stamps.py`; assets `Lesions/T_LesionStamp_##_A`, `Lesions/M_Leaf` (lesion layer), `Lesions/RT_LeafletLesions_*`, `Lesions/M_LesionStamp`; C++ `Source/GreenhouseSim/{Public,Private}/LesionManager.{h,cpp}`, `LesionGroundTruth.{h,cpp}`
+**Files:** `greenhouse-edge/tools/make_lesion_stamps.py`, `greenhouse-edge/tests/tools/test_make_lesion_stamps.py`; assets `Lesions/T_LesionStamp_##_A`, `Plants/M_Leaf` (made by `Content/Python/make_lesion_assets.py`); C++ `Source/GreenhouseSim/Public/{LesionTypes,LesionManager}.h`, `Private/LesionManager.cpp`; tests `Private/Tests/{LesionManagerTest,LesionRenderTest}.cpp`, shared `Private/Tests/SimTestWorld.h`
 
 **Interfaces:**
-- Consumes: `LeafId` per leaflet (B1); `DayStateMsg` JSON shape (A3) loaded from disk in this task.
-- Produces: `ALesionManager::ApplyDayState(const FDayStateMsg&)` (clears and restamps all leaflet render targets; `latent` lesions are skipped; `controlled` lesions use a dried look); `ALesionManager::ComputeGroundTruth(const USceneCaptureComponent2D*) -> TArray<FLesionGT>` (box and `size_px` per visible lesion from a lesion-ID capture). C++ `FDayStateMsg`/`FLesionGT` structs are temporary here and move to SimBridge in B5.
+- Consumes: `LeafId` per leaflet and `ATomatoPlant::LeafletWorldPoint(LeafId, Uv, Point, Normal)`, `LeafletSizeMm()` (B1); `DayStateMsg` JSON shape (A3).
+- Produces: `ALesionManager::ApplyDayState(const FDayStateMsg&)` (redraws every leaflet; `latent` skipped; `controlled` drawn with `ControlledTint`); `ComputeGroundTruth(const FGroundTruthView&, Ignore)` and `ComputeGroundTruth(const USceneCaptureComponent2D*, Ignore) -> TArray<FLesionGT>` (`Box` x_min, y_min, x_max, y_max in pixels, `SizePx`); `FGroundTruthView::Project` (Unreal camera X forward, Y right, Z up; pixel (0, 0) top-left; horizontal FOV); `LoadScheduleDay(Path, SimDay, Out, Error)`. C++ `FLesionState`/`FDayStateMsg`/`FLesionGT`/`ELesionStage` live in `LesionTypes.h` for now and move to SimBridge in B5.
 
 - [x] **Step B2.1:** `tools/make_lesion_stamps.py` (CLI: `--plantseg DIR --split train --out DIR --count N --size 128`, defaults from `profile.data`: `plantseg_dir = data/plantseg`, `lesion_stamps_dir = data/lesion_stamps`) cuts one RGBA stamp per 4-connected lesion region of the **training** masks only (PlantSeg layout `images/<split>/`, `annotations/<split>/`, mask > 0 = lesion), writes `lesion_stamp_###.png` + `stamps.json`. `--synthetic N` writes procedural stamps (lobed brown blotch, darker ring, faint yellow halo, soft alpha); 30 written to `data/lesion_stamps/`; replace them with PlantSeg stamps before B4. **Size rule:** the opaque blotch spans `OPAQUE_FRACTION = 0.72` of the stamp width along its longest side, centred, so Unreal draws a lesion of radius r as a stamp 2r/0.72 wide. Tests: `test_refuses_non_train_split`, `test_crop_alpha_matches_mask`, `test_stamps_resized_to_square`, `test_synthetic_stamps_have_alpha`, `test_cli_synthetic_uses_profile_default`, `test_missing_dataset_is_a_clear_error`; `tools/` added to the pytest path.
-- [ ] **Step B2.2:** Import 20–50 stamps as `T_LesionStamp_##_A`.
-- [ ] **Step B2.3:** `M_Leaf` blends healthy leaf color with a per-leaflet lesion render target (`RT_LeafletLesions`, 512×512, UV space). `M_LesionStamp` draws a stamp into it at a UV center and radius (Draw Material to Render Target).
-- [ ] **Step B2.4:** `ALesionManager` creates one render target per leaflet that has lesions, loads a day from `lesion_schedule.json` (Python-shaped JSON parsed in C++) and stamps it. Radius in mm converts to UV with each leaflet's measured UV scale.
-- [ ] **Step B2.5:** Lesion-ID capture: stamps also write `lesion_id` into a second render target; a capture of that gives per-lesion pixel masks → GT boxes and `size_px`.
-- [ ] **Step B2.6:** Check: on a still frame, debug-draw GT boxes over the RGB capture; every visible lesion is boxed tightly; occluded lesions are not boxed. Screenshot in the log.
-- [ ] **Step B2.7:** Commit.
+- [x] **Step B2.2:** `make_lesion_assets.py` imports `data/lesion_stamps/lesion_stamp_###.png` as `Lesions/T_LesionStamp_##_A` (sRGB, no mips, clamp); 30 synthetic stamps imported. `make_greenhouse_row.py` gives the level's `LesionManager` all `T_LesionStamp_*` and `ScheduleDay = 2`.
+- [x] **Step B2.3:** `Plants/M_Leaf` (two-sided): base color = lerp(`LeafColor`, `LesionRT`.rgb, `LesionRT`.a × `LesionAmount`), set as `DA_PlantConfig.LeafletMaterial`. Stamping uses Canvas `DrawTexture` into each leaflet's render target instead of an `M_LesionStamp` material (simpler; per-axis size keeps lesions round on the leaf). Under `-nullrhi` the script saves `M_Leaf` uncompiled; the editor compiles it on first open.
+- [x] **Step B2.4:** `ALesionManager` creates one 512 × 512 render target per leaflet with visible lesions, draws stamp `LesionId % N` (flipped by id), width 2r / 0.72 in mm per leaflet axis. `LoadScheduleDay` reads `lesion_schedule.json` (a day not listed reuses the last listed one). Editor buttons **Show Schedule Day** / **Clear Lesions**; `bApplyScheduleOnBeginPlay` shows `ScheduleDay` on Play.
+- [x] **Step B2.5:** Ground truth is geometric instead of a lesion-ID capture: 25 sample points on each visible lesion's disc (centre, half radius, edge) are projected into the camera; a line trace (simple collision, `ECC_Visibility`; leaflets use their triangles as simple collision) drops occluded points; box = visible points (clipped to the image), `size_px` = projected outline area × visible fraction. Works headless, so occlusion is unit-tested. Known limits: the disc ignores the stamp's lobes (box can be slightly loose); a body moved this frame may join scene queries one physics step late (watch in B6); real (static mesh) leaflets need a UV lookup instead of the placeholder formula (B1.2).
+- [x] **Step B2.6:** Check: automation test `GreenhouseSim.Lesions.RenderCheck` (needs a renderer: run with `-RenderOffscreen` instead of `-nullrhi`) draws an active and a controlled lesion on leaflet 20 with the real stamps and `M_Leaf`, checks the render target, captures base color 20 cm away, and compares the GT box with the lesion pixels (IoU > 0.6, `size_px` within 0.6–1.6×). Passed; images in `greenhouse-sim/Saved/LesionRenderCheck/` (capture, leaflet render target, gt.txt): both lesions boxed tightly. Headless tests `GreenhouseSim.Lesions.*` cover schedule loading, stamping bookkeeping, projection, ground truth (visible, latent skipped, out of view, occluded, ignored occluder, controlled).
+- [x] **Step B2.7:** Commit.
+
+**Rebuild the lesion assets** (repo root, editor closed): `uv run python tools/make_lesion_stamps.py --synthetic 30` (in `greenhouse-edge/`), then the `-run=pythonscript` command from B1 with `make_lesion_assets.py`, then again with `make_greenhouse_row.py`. Render check: `UnrealEditor-Cmd greenhouse-sim/GreenhouseSim.uproject -game -ExecCmds="Automation RunTests GreenhouseSim.Lesions.RenderCheck; Quit" -unattended -RenderOffscreen -windowed -ResX=640 -ResY=360 -nosound -stdout`.
 
 ### Task B3: Simulated D435if
 

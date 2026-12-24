@@ -1,7 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
-#include "Engine/Engine.h"
-#include "Engine/World.h"
+#include "SimTestWorld.h"
 #include "LeafRegistryLibrary.h"
 #include "Misc/AutomationTest.h"
 #include "PlantConfig.h"
@@ -9,36 +8,7 @@
 #include "ProceduralMeshComponent.h"
 #include "TomatoPlant.h"
 
-namespace
-{
-	constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
-
-	/** A throwaway game world for one test. */
-	struct FTestWorld
-	{
-		UWorld* World = nullptr;
-
-		FTestWorld()
-		{
-			World = UWorld::CreateWorld(EWorldType::Game, false);
-			FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
-			Context.SetCurrentWorld(World);
-		}
-
-		~FTestWorld()
-		{
-			GEngine->DestroyWorldContext(World);
-			World->DestroyWorld(false);
-		}
-
-		ATomatoPlant* SpawnPlant(int32 PlantId, const FVector& Location = FVector::ZeroVector)
-		{
-			ATomatoPlant* Plant = World->SpawnActor<ATomatoPlant>(Location, FRotator::ZeroRotator);
-			Plant->SetPlantId(PlantId);
-			return Plant;
-		}
-	};
-}
+using namespace GreenhouseSimTests;
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTomatoPlantLeafIdsTest, "GreenhouseSim.Plants.LeafIdsAndStencil", TestFlags)
 bool FTomatoPlantLeafIdsTest::RunTest(const FString& Parameters)

@@ -7,6 +7,7 @@
 class UPlantConfig;
 class UPlantIdentityComponent;
 class UProceduralMeshComponent;
+class UPrimitiveComponent;
 class UStaticMeshComponent;
 struct FLeafRecord;
 
@@ -59,6 +60,18 @@ public:
 
 	/** Registry entries of this plant's leaflets, in world space as placed now. */
 	void DescribeLeaflets(TArray<FLeafRecord>& OutRecords) const;
+
+	/** Leaflet component of this plant with that LeafId, or null. */
+	UPrimitiveComponent* FindLeaflet(int32 LeafId) const;
+
+	/** World point (cm) and front normal on leaflet LeafId at UV (U along the length, V across). False if not this plant's leaflet. */
+	bool LeafletWorldPoint(int32 LeafId, const FVector2D& Uv, FVector& OutPoint, FVector* OutNormal = nullptr) const;
+
+	/** Leaflet length (along U) and width (along V) in mm. */
+	FVector2D LeafletSizeMm() const;
+
+	/** Point (cm) on the leaflet surface at UV in component space; the formula the mesh is built from. */
+	static FVector LeafletLocalPoint(const UPlantConfig& InConfig, double U, double V, FVector* OutNormal = nullptr);
 
 	/** Leaflet grid in component space (cm): front-face vertices and triangles, shared by all leaflets. */
 	static void BuildLeafletGrid(const UPlantConfig& InConfig, TArray<FVector>& OutVertices, TArray<FVector>& OutNormals,

@@ -105,14 +105,25 @@ void ATomatoPlant::ClearLeaflets()
 	Rachises.Reset();
 }
 
-void ATomatoPlant::BuildLeafletGrid(const UPlantConfig& InConfig, TArray<FVector>& OutVertices, TArray<FVector>& OutNormals,
-	TArray<FVector2D>& OutUVs, TArray<int32>& OutTriangles)
+FVector ATomatoPlant::LeafletLocalPoint(const UPlantConfig& InConfig, double U, double V, FVector* OutNormal)
 {
 	const double Length = InConfig.LeafletLengthMm / 10.0; // cm
 	const double Width = InConfig.LeafletWidthMm / 10.0;
-	const double Cup = 0.08 * Width;  // edges rise this much above the midrib
+	const double Cup = 0.08 * Width;    // edges rise this much above the midrib
 	const double Droop = 0.10 * Length; // tip sinks this much
+	const double Across = V - 0.5;
+	if (OutNormal)
+	{
+		const double DzDx = -2.0 * Droop * U / Length;
+		const double DzDy = 8.0 * Cup * Across / Width;
+		*OutNormal = FVector(-DzDx, -DzDy, 1.0).GetSafeNormal();
+	}
+	return FVector(U * Length, Across * Width, Cup * 4.0 * Across * Across - Droop * U * U);
+}
 
+void ATomatoPlant::BuildLeafletGrid(const UPlantConfig& InConfig, TArray<FVector>& OutVertices, TArray<FVector>& OutNormals,
+	TArray<FVector2D>& OutUVs, TArray<int32>& OutTriangles)
+{
 	OutVertices.Reset();
 	OutNormals.Reset();
 	OutUVs.Reset();
@@ -123,11 +134,9 @@ void ATomatoPlant::BuildLeafletGrid(const UPlantConfig& InConfig, TArray<FVector
 		for (int32 IV = 0; IV < GridV; ++IV)
 		{
 			const double V = double(IV) / (GridV - 1);
-			const double Across = V - 0.5;
-			OutVertices.Add(FVector(U * Length, Across * Width, Cup * 4.0 * Across * Across - Droop * U * U));
-			const double DzDx = -2.0 * Droop * U / Length;
-			const double DzDy = 8.0 * Cup * Across / Width;
-			OutNormals.Add(FVector(-DzDx, -DzDy, 1.0).GetSafeNormal());
+			FVector Normal;
+			OutVertices.Add(LeafletLocalPoint(InConfig, U, V, &Normal));
+			OutNormals.Add(Normal);
 			OutUVs.Add(FVector2D(U, V));
 		}
 	}
@@ -253,6 +262,41 @@ void ATomatoPlant::RebuildPlant()
 		}
 	}
 	Identity->AssignLeafIds(Created, Names, Count);
+}
+
+UPrimitiveComponent* ATomatoPlant::FindLeaflet(int32 LeafId) const
+{
+	for (const FLeafletInfo& Info : Identity->Leaflets)
+	{
+		if (Info.LeafId == LeafId)
+		{
+			return Info.Component;
+		}
+	}
+	return nullptr;
+}
+
+bool ATomatoPlant::LeafletWorldPoint(int32 LeafId, const FVector2D& Uv, FVector& OutPoint, FVector* OutNormal) const
+{
+	const UPrimitiveComponent* Leaflet = FindLeaflet(LeafId);
+	if (!Leaflet)
+	{
+		return false;
+	}
+	FVector LocalNormal;
+	const FVector Local = LeafletLocalPoint(GetConfig(), FMath::Clamp(Uv.X, 0.0, 1.0), FMath::Clamp(Uv.Y, 0.0, 1.0), &LocalNormal);
+	const FTransform& Xf = Leaflet->GetComponentTransform();
+	OutPoint = Xf.TransformPosition(Local);
+	if (OutNormal)
+	{
+		*OutNormal = Xf.TransformVectorNoScale(LocalNormal).GetSafeNormal();
+	}
+	return true;
+}
+
+FVector2D ATomatoPlant::LeafletSizeMm() const
+{
+	return FVector2D(GetConfig().LeafletLengthMm, GetConfig().LeafletWidthMm);
 }
 
 void ATomatoPlant::DescribeLeaflets(TArray<FLeafRecord>& OutRecords) const
