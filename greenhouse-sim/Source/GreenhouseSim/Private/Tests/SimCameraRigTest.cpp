@@ -412,13 +412,18 @@ bool FSimCameraLevelViewTest::RunTest(const FString& Parameters)
 	const int32 N = Frame.RgbK.Width * Frame.RgbK.Height;
 	int32 Saturated = 0, WithDepth = 0, LeafPixels = 0;
 	double Luma = 0.0;
+	TArray<double> LeafLuma;
 	for (int32 I = 0; I < N; ++I)
 	{
 		const uint8 R = Frame.Rgb[3 * I], G = Frame.Rgb[3 * I + 1], B = Frame.Rgb[3 * I + 2];
 		Saturated += (R == 255 || G == 255 || B == 255);
 		Luma += 0.299 * R + 0.587 * G + 0.114 * B;
 		WithDepth += Frame.DepthMm[I] > 0;
-		LeafPixels += Frame.Stencil.IsValidIndex(I) && Frame.Stencil[I] > 0;
+		if (Frame.Stencil.IsValidIndex(I) && Frame.Stencil[I] > 0)
+		{
+			++LeafPixels;
+			LeafLuma.Add(0.299 * R + 0.587 * G + 0.114 * B);
+		}
 	}
 	Luma /= N;
 	TArray<FLesionGT> Gt;
@@ -428,7 +433,13 @@ bool FSimCameraLevelViewTest::RunTest(const FString& Parameters)
 	}
 	Note(*this, FString::Printf(TEXT("level view: mean luma %.0f, %.1f%% saturated, %.0f%% with depth, %.0f%% leaflet pixels, %d lesions in view, %.1f ms"),
 		Luma, 100.0 * Saturated / N, 100.0 * WithDepth / N, 100.0 * LeafPixels / N, Gt.Num(), Frame.CaptureMs));
+	LeafLuma.Sort();
+	auto Percentile = [&LeafLuma](double P) { return LeafLuma.Num() ? LeafLuma[FMath::Min(LeafLuma.Num() - 1, int32(P * LeafLuma.Num()))] : 0.0; };
+	Note(*this, FString::Printf(TEXT("leaflet luma: p10 %.0f, median %.0f, p90 %.0f"), Percentile(0.1), Percentile(0.5), Percentile(0.9)));
 	TestTrue(TEXT("exposure: not dark"), Luma > 40.0);
+	// Leaves transmit and scatter light; in a greenhouse even undersides are clearly lit, not black.
+	TestTrue(FString::Printf(TEXT("leaflet undersides lit (p10 luma %.0f > 35)"), Percentile(0.1)), Percentile(0.1) > 35.0);
+	TestTrue(FString::Printf(TEXT("lit leaflets not blown out (p90 luma %.0f < 230)"), Percentile(0.9)), Percentile(0.9) < 230.0);
 	TestTrue(TEXT("exposure: under 5% saturated"), Saturated < N / 20);
 	TestTrue(TEXT("stencil captured"), Frame.Stencil.Num() == N);
 	TestTrue(TEXT("plants in view"), LeafPixels > N / 50);
@@ -442,6 +453,21 @@ bool FSimCameraLevelViewTest::RunTest(const FString& Parameters)
 			Meshes.ContainsByPredicate([](const UMeshComponent* M) { return M->IsVisible() && !M->bHiddenInGame; }));
 	}
 	SaveImages(FPaths::ProjectSavedDir() / TEXT("CameraRigCheck/Level"), Frame);
+
+	// Repeatability: the same view captured again differs only by sensor-like noise (the engine adds per-frame
+	// noise and sub-pixel edge changes that are not worth chasing; ground truth and depth are deterministic).
+	const FSimCapture Again = Rig->CaptureFrame(3);
+	int32 MaxDiff = 0;
+	double MeanDiff = 0.0;
+	for (int32 I = 0; I < Frame.Rgb.Num(); ++I)
+	{
+		const int32 D = FMath::Abs(int32(Frame.Rgb[I]) - int32(Again.Rgb[I]));
+		MaxDiff = FMath::Max(MaxDiff, D);
+		MeanDiff += D;
+	}
+	MeanDiff /= FMath::Max(1, Frame.Rgb.Num());
+	Note(*this, FString::Printf(TEXT("repeat capture: mean |diff| %.3f, max %d"), MeanDiff, MaxDiff));
+	TestTrue(FString::Printf(TEXT("repeat capture differs by noise only (mean |diff| %.2f < 2)"), MeanDiff), MeanDiff < 2.0);
 	return true;
 }
 

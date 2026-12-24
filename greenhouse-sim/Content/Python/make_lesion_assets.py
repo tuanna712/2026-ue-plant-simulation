@@ -8,7 +8,7 @@ then make_greenhouse_row.py, which gives the lesion manager the imported stamps.
 - greenhouse-edge/data/lesion_stamps/lesion_stamp_###.png -> /Game/GreenhouseSim/Lesions/T_LesionStamp_##_A
   (re-import replaces existing ones; stamps beyond the files on disk are left alone).
 - /Game/GreenhouseSim/Plants/M_Leaf: base color = lerp(LeafColor, LesionRT.rgb, LesionRT.a * LesionAmount),
-  two-sided. ALesionManager sets LesionRT (render target) and LesionAmount (0/1) per leaflet.
+  two-sided, Two Sided Foliage shading (LeafTransmission lights the far side, none through lesions). ALesionManager sets LesionRT (render target) and LesionAmount (0/1) per leaflet.
 - DA_PlantConfig.LeafletMaterial = M_Leaf.
 """
 
@@ -21,6 +21,7 @@ LESIONS = "/Game/GreenhouseSim/Lesions"
 PLANTS = "/Game/GreenhouseSim/Plants"
 CONFIG = "/Game/GreenhouseSim/Core/DA_PlantConfig"
 LEAF_COLOR = unreal.LinearColor(0.08, 0.32, 0.06, 1.0)
+LEAF_TRANSMISSION = unreal.LinearColor(0.18, 0.30, 0.04, 1.0)  # yellow-green light through a tomato leaf
 
 assets = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -75,6 +76,7 @@ def build_leaf_material():
         assets.delete_asset(path)  # rebuilt from scratch so the graph always matches this script
     material = tools.create_asset("M_Leaf", PLANTS, unreal.Material, unreal.MaterialFactoryNew())
     material.set_editor_property("two_sided", True)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
 
     color = mel.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -900, -100)
     color.set_editor_property("parameter_name", "LeafColor")
@@ -98,6 +100,18 @@ def build_leaf_material():
     mel.connect_material_expressions(alpha, "", blend, "Alpha")
     mel.connect_material_property(blend, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
+    # Leaves pass light: Two Sided Foliage lights the far side with the transmission color; lesions (dead tissue) pass none.
+    transmission = mel.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -900, 550)
+    transmission.set_editor_property("parameter_name", "LeafTransmission")
+    transmission.set_editor_property("default_value", LEAF_TRANSMISSION)
+    black = mel.create_material_expression(material, unreal.MaterialExpressionConstant3Vector, -900, 750)
+    black.set_editor_property("constant", unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
+    through = mel.create_material_expression(material, unreal.MaterialExpressionLinearInterpolate, -300, 550)
+    mel.connect_material_expressions(transmission, "", through, "A")
+    mel.connect_material_expressions(black, "", through, "B")
+    mel.connect_material_expressions(alpha, "", through, "Alpha")
+    mel.connect_material_property(through, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+
     roughness = mel.create_material_expression(material, unreal.MaterialExpressionConstant, -300, 250)
     roughness.set_editor_property("r", 0.65)
     mel.connect_material_property(roughness, "", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -111,7 +125,7 @@ def build_leaf_material():
     assets.save_loaded_asset(material)
     params = mel.get_scalar_parameter_names(material) + mel.get_texture_parameter_names(material) + mel.get_vector_parameter_names(material)
     names = sorted(str(p) for p in params)
-    if names != ["LeafColor", "LesionAmount", "LesionRT"]:
+    if names != ["LeafColor", "LeafTransmission", "LesionAmount", "LesionRT"]:
         fail(f"M_Leaf parameters are {names}")
     log(f"built {path} with parameters {names}")
     return material

@@ -20,6 +20,8 @@ SHOW_SCHEDULE_DAY = 2  # lesion_schedule.json day shown in the editor and on Pla
 NUM_PLANTS = 5
 PLANT_SPACING_CM = 50.0
 FLOOR_SIZE_M = (10.0, 4.0)
+SUN_LUX = 6.0
+FLOOR_BOUNCE_LUX = 2.0  # about a third of the sun: light floor cover
 CAMERA_POSE_CM = (0.0, -50.0, 45.0)  # D435 rig: beside the middle plant, looking across the row (+Y)
 
 assets = unreal.EditorAssetLibrary
@@ -61,7 +63,13 @@ def spawn(cls, location, rotation=unreal.Rotator(0, 0, 0), label=None):
 def build_lighting():
     sun = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 500), unreal.Rotator(0, -50, 30), "Sun")
     sun.light_component.set_editor_property("atmosphere_sun_light", True)
-    sun.light_component.set_intensity(6.0)
+    sun.light_component.set_intensity(SUN_LUX)
+    # Floor bounce: a greenhouse floor reflects sunlight up onto leaf undersides, which the sky light alone leaves
+    # nearly black. A weak shadowless light from below stands in for it (B3 lighting check: LevelView test).
+    bounce = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 20), unreal.Rotator(0, 60, 210), "FloorBounce")
+    bounce.light_component.set_intensity(FLOOR_BOUNCE_LUX)
+    bounce.light_component.set_editor_property("cast_shadows", False)
+    bounce.light_component.set_editor_property("atmosphere_sun_light", False)
     spawn(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), label="SkyAtmosphere")
     sky = spawn(unreal.SkyLight, unreal.Vector(0, 0, 300), label="SkyLight")
     sky.light_component.set_editor_property("real_time_capture", True)

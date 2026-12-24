@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B4 needs the D-FINE-N weights and PlantSeg (B4.1); if they are not there yet, skip to B5.1 (protocol golden files). Before B4, look at the scene lighting (dark leaflet undersides, see B3 notes).
+**Current step:** B5.1 (protocol golden files). B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -46,6 +46,7 @@
 | 2026-12-24 | B2.1 | Lesion stamp tool (PlantSeg train split only, synthetic stand-ins), fixed 0.72 opaque-size rule shared with Unreal; 30 synthetic stamps; 148 tests pass |
 | 2026-12-24 | B2 | Stamps imported, `M_Leaf`, `ALesionManager` (Canvas stamping, schedule loader, editor buttons), geometric ground truth with occlusion traces. Found: editor builds compile static meshes async, so a just-loaded mesh has no collision until compilation finishes (tests wait for it); complex traces miss engine meshes at runtime, so GT traces simple collision. 9 automation tests (render check with Metal: GT box IoU > 0.6 with the drawn lesion), 148 Python tests pass |
 | 2026-12-24 | B3 | Simulated D435if: `SimFrame` (Unreal → REP 103, optical frame), D435 depth noise, `ASimCameraRig` (RGB, depth, stencil on one transform, sync readback ~15 ms), `M_PP_StencilView`, `D435Rig` in `L_GreenhouseRow`, `AGreenhouseGameMode`. Back-projection worst 0.48 mm (limit 3 mm); stencil 100% match with `leaf_ids.json` (B1.7 done). Surprises: captures need a persisted view state for post-process materials, shaders compile on first use, default pawn sphere in frames. 21 automation tests (Metal and headless), 148 Python tests pass. Async readback deferred (B5 lockstep blocks anyway). |
+| 2026-12-24 | B3 lighting | Dark leaflet undersides fixed: `FloorBounce` light (2 lux, no shadows) and Two Sided Foliage `M_Leaf`; `LevelView` checks leaflet brightness and repeatability. Runtime `r.DynamicGlobalIlluminationMethod` switch hangs the game at frame 1 (do not use). |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -460,7 +461,8 @@ Unreal tasks are editor work: each step ends with a visible check instead of a u
 - A scene capture applies post-process materials only with `bAlwaysPersistRenderingState` (no view state otherwise; `UMaterialInterface::OverrideBlendableSettings` returns early).
 - Uncooked runs compile a material's shaders on first use and draw the default post-process material (scene colour) until then. The rig renders the stencil once and waits for the shader compiler before its first stencil frame, and drops (with a warning) any stencil frame that is not an id image.
 - In `-game` the engine's default game mode spawns `DefaultPawn` (a 35 cm sphere) at the origin, which showed up in frames; `AGreenhouseGameMode` (spectator pawn, no mesh) is now `GlobalDefaultGameMode`.
-- In `L_GreenhouseRow` the leaflet undersides render nearly black (6 lux sun from above, sky light just after load). Look at the lighting before B4, where image realism matters.
+- Lighting fix (after B3): leaflet undersides rendered nearly black (median leaflet luma 15, darkest tenth 0). Not Lumen and not the sky light settings (GI method, sky intensity and lower-hemisphere color changed nothing in captures). Fixed with a shadowless 2 lux `FloorBounce` light from below (floor reflection) in `make_greenhouse_row.py` and Two Sided Foliage shading on `M_Leaf` (`LeafTransmission`, none through lesions) in `make_lesion_assets.py`: darkest tenth 48, median 87, brightest tenth 132, nothing saturated. `LevelView` now checks these.
+- Repeat captures of the same view differ by about 1.3 grey levels on average (engine per-frame noise, up to ~50 on a few edge pixels); the tonemapper grain setting is not the cause. Ground truth, depth and stencil are deterministic; `LevelView` checks the RGB difference stays below 2.
 
 ### Task B4: Offline transfer check
 
