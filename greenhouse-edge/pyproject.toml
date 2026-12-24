@@ -26,5 +26,5 @@ packages = ["py/protocol", "py/profiles", "py/oracle_edge", "py/run_store", "py/
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["py"]
+pythonpath = ["py", "tools"]
 addopts = "--import-mode=importlib"

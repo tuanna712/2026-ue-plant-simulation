@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B2.1 (`make_lesion_stamps.py`, synthetic stamps until PlantSeg is in `data/plantseg/`).
+**Current step:** B2.2 (import stamps), B2.3–B2.5 (leaf material, `ALesionManager`, ground truth).
 
 ## Progress log
 
@@ -43,6 +43,7 @@
 | 2026-12-24 | B1 | A2b editor assets (`L_Sandbox`, `RT_SmokeTest`, content folders) not found on disk, A2b left open. B1 built in C++ + a headless Python script: `ATomatoPlant` (compound-leaf placeholder), `UPlantIdentityComponent`, leaf registry export; `DA_PlantConfig`, `L_GreenhouseRow` (default map); 4 automation tests pass (run with `-game`); real `leaf_ids.json` (100 leaflets, 2–4 neighbours each); 142 Python tests pass; headless season on the real registry works. Spiral layout replaced (no neighbours within 30 mm). Editor `-unattended -nullrhi` crashes in init on 5.9.0 |
 | 2026-12-24 | A1.3 | Engine debug symbols skipped (about 160 GB); own C++ still debuggable; can be installed later |
 | 2026-12-24 | A2b, B1.7 | A2b redone and saved: content folders, `L_Sandbox`, Nanite `SM_SmokeTestCube`, `RT_SmokeTest` (shows the scene); PIE about 2 min, no crash (one on-screen memory warning, none in the log); auto save off. Stencil view shows one value per leaflet. Phase A and B1 done |
+| 2026-12-24 | B2.1 | Lesion stamp tool (PlantSeg train split only, synthetic stand-ins), fixed 0.72 opaque-size rule shared with Unreal; 30 synthetic stamps; 148 tests pass |
 | 2026-12-24 | Planning | Open questions turned into defaults stored in settings ("Defaults" section): placeholder plant, UR5e, disease parameters, 30-day seasons with seeds 0–4, Linux workstation |
 | 2026-12-24 | Planning | Added disease simulation (`world_model`), SQLite run database (`run_store`) and evaluator to phase A (A5.x); protocol v2 (A3b); jsonl logs replaced by `run.sqlite` |
 
@@ -425,7 +426,7 @@ Unreal tasks are editor work: each step ends with a visible check instead of a u
 - Consumes: `LeafId` per leaflet (B1); `DayStateMsg` JSON shape (A3) loaded from disk in this task.
 - Produces: `ALesionManager::ApplyDayState(const FDayStateMsg&)` (clears and restamps all leaflet render targets; `latent` lesions are skipped; `controlled` lesions use a dried look); `ALesionManager::ComputeGroundTruth(const USceneCaptureComponent2D*) -> TArray<FLesionGT>` (box and `size_px` per visible lesion from a lesion-ID capture). C++ `FDayStateMsg`/`FLesionGT` structs are temporary here and move to SimBridge in B5.
 
-- [ ] **Step B2.1:** Write `make_lesion_stamps.py` (CLI: `--plantseg DIR --split train --out DIR --count N`, defaults from `profile.data`: `plantseg_dir = data/plantseg`, out `lesion_stamps_dir = data/lesion_stamps`) cutting RGBA crops from **training** masks only. Until PlantSeg is in `data/plantseg/`, `--synthetic N` writes procedural stamps (irregular brown blotch with a darker ring and soft alpha) so B2 can go on; replace them with PlantSeg stamps before B4. Tests: `test_refuses_non_train_split`, `test_crop_alpha_matches_mask` on a tiny fixture image, `test_synthetic_stamps_have_alpha`.
+- [x] **Step B2.1:** `tools/make_lesion_stamps.py` (CLI: `--plantseg DIR --split train --out DIR --count N --size 128`, defaults from `profile.data`: `plantseg_dir = data/plantseg`, `lesion_stamps_dir = data/lesion_stamps`) cuts one RGBA stamp per 4-connected lesion region of the **training** masks only (PlantSeg layout `images/<split>/`, `annotations/<split>/`, mask > 0 = lesion), writes `lesion_stamp_###.png` + `stamps.json`. `--synthetic N` writes procedural stamps (lobed brown blotch, darker ring, faint yellow halo, soft alpha); 30 written to `data/lesion_stamps/`; replace them with PlantSeg stamps before B4. **Size rule:** the opaque blotch spans `OPAQUE_FRACTION = 0.72` of the stamp width along its longest side, centred, so Unreal draws a lesion of radius r as a stamp 2r/0.72 wide. Tests: `test_refuses_non_train_split`, `test_crop_alpha_matches_mask`, `test_stamps_resized_to_square`, `test_synthetic_stamps_have_alpha`, `test_cli_synthetic_uses_profile_default`, `test_missing_dataset_is_a_clear_error`; `tools/` added to the pytest path.
 - [ ] **Step B2.2:** Import 20–50 stamps as `T_LesionStamp_##_A`.
 - [ ] **Step B2.3:** `M_Leaf` blends healthy leaf color with a per-leaflet lesion render target (`RT_LeafletLesions`, 512×512, UV space). `M_LesionStamp` draws a stamp into it at a UV center and radius (Draw Material to Render Target).
 - [ ] **Step B2.4:** `ALesionManager` creates one render target per leaflet that has lesions, loads a day from `lesion_schedule.json` (Python-shaped JSON parsed in C++) and stamps it. Radius in mm converts to UV with each leaflet's measured UV scale.
