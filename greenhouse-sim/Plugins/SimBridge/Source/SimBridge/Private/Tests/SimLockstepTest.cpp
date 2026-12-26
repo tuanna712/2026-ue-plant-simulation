@@ -11,7 +11,7 @@
 
 namespace
 {
-	constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
+	constexpr EAutomationTestFlags LockstepTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
 	const TCHAR* AnyPort = TEXT("tcp://127.0.0.1:*");
 
 	/** The edge's end, as protocol/transport.py EdgeLink: PULL connects to sim->edge, PUSH to edge->sim. */
@@ -97,7 +97,7 @@ namespace
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimBridgeLinkLoopbackTest, "SimBridge.Link.Loopback", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimBridgeLinkLoopbackTest, "SimBridge.Link.Loopback", LockstepTestFlags)
 bool FSimBridgeLinkLoopbackTest::RunTest(const FString&)
 {
 	FString Error;
@@ -134,7 +134,7 @@ bool FSimBridgeLinkLoopbackTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimBridgeLinkNoPeerTest, "SimBridge.Link.SendWithoutEdge", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimBridgeLinkNoPeerTest, "SimBridge.Link.SendWithoutEdge", LockstepTestFlags)
 bool FSimBridgeLinkNoPeerTest::RunTest(const FString&)
 {
 	FString Error;
@@ -148,7 +148,7 @@ bool FSimBridgeLinkNoPeerTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimBridgeLockstepTest, "SimBridge.Lockstep.FakeEdge", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimBridgeLockstepTest, "SimBridge.Lockstep.FakeEdge", LockstepTestFlags)
 bool FSimBridgeLockstepTest::RunTest(const FString&)
 {
 	FString Error;
