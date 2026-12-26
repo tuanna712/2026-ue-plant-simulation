@@ -46,7 +46,7 @@ bool FLesionScheduleTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("day 0 lesions"), Day.Lesions.Num(), 2);
-	TestEqual(TEXT("lesion 1 leaf"), Day.Lesions[0].LeafId, 3);
+	TestEqual(TEXT("lesion 1 leaf"), Day.Lesions[0].LeafId, 865);
 	TestEqual(TEXT("lesion 1 active"), Day.Lesions[0].Stage, ELesionStage::Active);
 	TestEqual(TEXT("lesion 1 uv"), Day.Lesions[0].Uv, FVector2D(0.42, 0.55));
 	TestEqual(TEXT("lesion 2 latent"), Day.Lesions[1].Stage, ELesionStage::Latent);
@@ -70,7 +70,7 @@ bool FLesionStampingTest::RunTest(const FString& Parameters)
 	ALesionManager* Manager = TestWorld.World->SpawnActor<ALesionManager>();
 
 	FDayStateMsg Day;
-	Day.Lesions = {MakeLesion(1, 0, 3, ELesionStage::Active), MakeLesion(2, 1, 27, ELesionStage::Latent)};
+	Day.Lesions = {MakeLesion(1, 0, 3, ELesionStage::Active), MakeLesion(2, 1, 407, ELesionStage::Latent)};
 	Manager->ApplyDayState(Day);
 	TestEqual(TEXT("only the visible lesion's leaflet"), Manager->GetStampedLeafIds(), TArray<int32>{3});
 	TestNotNull(TEXT("render target for leaf 3"), Manager->GetLeafletRenderTarget(3));
@@ -79,7 +79,7 @@ bool FLesionStampingTest::RunTest(const FString& Parameters)
 	Day.Lesions.Add(MakeLesion(3, 0, 3, ELesionStage::Controlled, 2.f, FVector2D(0.2, 0.3)));
 	UTextureRenderTarget2D* Leaf3 = Manager->GetLeafletRenderTarget(3);
 	Manager->ApplyDayState(Day);
-	TestEqual(TEXT("both leaflets"), Manager->GetStampedLeafIds(), (TArray<int32>{3, 27}));
+	TestEqual(TEXT("both leaflets"), Manager->GetStampedLeafIds(), (TArray<int32>{3, 407}));
 	TestTrue(TEXT("render target reused"), Manager->GetLeafletRenderTarget(3) == Leaf3);
 
 	Manager->ApplyDayState(FDayStateMsg());
@@ -115,7 +115,7 @@ bool FGroundTruthTest::RunTest(const FString& Parameters)
 	FTestWorld TestWorld;
 	ATomatoPlant* Plant = TestWorld.SpawnPlant(0);
 	ALesionManager* Manager = TestWorld.World->SpawnActor<ALesionManager>();
-	const int32 TopLeaf = 20; // terminal leaflet of the top compound leaf: nothing above it
+	const int32 TopLeaf = Plant->Leaflets.Num(); // plant 0: the last leaflet is the terminal one of the top leaf, nothing above it
 	const FVector2D Uv(0.5, 0.5);
 
 	FDayStateMsg Day;

@@ -56,15 +56,16 @@ def build_stencil_view():
     limit.set_editor_property("const_b", OCCLUSION_TOLERANCE_CM)
     mel.connect_material_expressions(scene_depth, "", limit, "A")
 
-    # visible = saturate((scene depth + tolerance - custom depth) * 1e4): 1 in front of or at the scene surface, else 0.
+    # visible = ceil(saturate(scene depth + tolerance - custom depth)): exactly 1 in front of or at the scene surface,
+    # else 0. A hard step: where another mesh touches a leaflet (a leaflet stalk at its base) the two depths nearly
+    # match, and a soft step would scale the id to a fraction.
     margin = mel.create_material_expression(material, unreal.MaterialExpressionSubtract, -400, 150)
     mel.connect_material_expressions(limit, "", margin, "A")
     mel.connect_material_expressions(custom_depth, "", margin, "B")
-    sharpen = mel.create_material_expression(material, unreal.MaterialExpressionMultiply, -250, 150)
-    sharpen.set_editor_property("const_b", 1.0e4)
-    mel.connect_material_expressions(margin, "", sharpen, "A")
-    visible = mel.create_material_expression(material, unreal.MaterialExpressionSaturate, -150, 150)
-    mel.connect_material_expressions(sharpen, "", visible, "")
+    clamp = mel.create_material_expression(material, unreal.MaterialExpressionSaturate, -250, 150)
+    mel.connect_material_expressions(margin, "", clamp, "")
+    visible = mel.create_material_expression(material, unreal.MaterialExpressionCeil, -150, 150)
+    mel.connect_material_expressions(clamp, "", visible, "")
 
     out = mel.create_material_expression(material, unreal.MaterialExpressionMultiply, -150, 0)
     mel.connect_material_expressions(scale, "", out, "A")

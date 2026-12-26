@@ -21,13 +21,24 @@ struct GREENHOUSESIM_API FLeafRecord
 	UPROPERTY(BlueprintReadOnly, Category = "Plant")
 	FString Name;
 
-	/** One side of the leaflet, measured on the mesh. */
+	/** One side of the leaflet: the flat area of its outline. */
 	UPROPERTY(BlueprintReadOnly, Category = "Plant")
 	double AreaMm2 = 0.0;
 
-	/** Millimeters per UV unit: sqrt(area), since a leaflet covers UV 0..1 once. */
+	/** Millimeters per UV unit across (u) and along (v) the leaflet. */
+	UPROPERTY(BlueprintReadOnly, Category = "Plant")
+	double MmPerU = 0.0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Plant")
+	double MmPerV = 0.0;
+
+	/** sqrt(MmPerU * MmPerV): one scale for both axes, kept for readers of the older format. */
 	UPROPERTY(BlueprintReadOnly, Category = "Plant")
 	double MmPerUv = 0.0;
+
+	/** Leaflet outline in UV (tip at the top); leaf tissue is inside it. */
+	UPROPERTY(BlueprintReadOnly, Category = "Plant")
+	TArray<FVector2D> Outline;
 
 	/** Leaf ids of the same plant within the neighbour distance. */
 	UPROPERTY(BlueprintReadOnly, Category = "Plant")

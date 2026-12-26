@@ -1,5 +1,6 @@
 #include "LeafletMesh.h"
 
+#include "Algo/Reverse.h"
 #include "Algo/Unique.h"
 #include "Dom/JsonObject.h"
 #include "Math/RandomStream.h"
@@ -61,6 +62,66 @@ namespace
 		TArray<int32> Vertices; // from the midrib outwards
 		TArray<double> S;       // 0 at the midrib, 1 at the edge
 	};
+}
+
+FLeafletShape FLeafletShape::Generated(int32 Seed, int32 PointsPerSide)
+{
+	FRandomStream Random(Seed * 7907 + 13);
+	const double HalfWidth = Random.FRandRange(0.26, 0.33);
+	const double Asym = Random.FRandRange(-0.05, 0.05);
+	const double Widest = Random.FRandRange(0.65, 0.8);
+	const double TipStart = Random.FRandRange(0.65, 0.75);
+	double Teeth[2], Phase[2], Amp[2][32];
+	for (int32 S = 0; S < 2; ++S)
+	{
+		Teeth[S] = Random.FRandRange(9.0, 14.0);
+		Phase[S] = Random.FRand();
+		for (double& A : Amp[S])
+		{
+			A = Random.FRandRange(0.015, 0.05);
+		}
+	}
+	auto X = [&](double T, int32 S)
+	{
+		double Env = FMath::Pow(FMath::Max(0.0, FMath::Sin(UE_DOUBLE_PI * FMath::Pow(T, Widest))), 0.8) * (1.0 - 0.2 * T);
+		Env *= 1.0 - 0.6 * FMath::Max(0.0, T - TipStart) / (1.0 - TipStart);
+		const double Pos = Teeth[S] * T + Phase[S];
+		const double F = Pos - FMath::FloorToDouble(Pos);
+		const double Tooth = Amp[S][int32(Pos) % 32] * FMath::Pow(FMath::Max(0.0, FMath::Sin(UE_DOUBLE_PI * FMath::Pow(F, 1.6))), 0.8);
+		const double Side = S == 0 ? -1.0 : 1.0;
+		return Side * HalfWidth * FMath::Max(0.0, Env * (1.0 + Side * Asym) + Tooth * (0.3 + 0.7 * FMath::Sin(UE_DOUBLE_PI * T)));
+	};
+	TArray<FVector2D> Pts; // (x across in lengths, t along: 0 base .. 1 tip): right side base to tip, then left side back
+	for (int32 I = 0; I <= PointsPerSide; ++I)
+	{
+		const double T = double(I) / PointsPerSide;
+		Pts.Add(FVector2D(I == 0 || I == PointsPerSide ? 0.0 : X(T, 1), T));
+	}
+	for (int32 I = PointsPerSide - 1; I >= 1; --I)
+	{
+		Pts.Add(FVector2D(X(double(I) / PointsPerSide, 0), double(I) / PointsPerSide));
+	}
+	double X0 = 0.0, X1 = 0.0;
+	for (const FVector2D& P : Pts)
+	{
+		X0 = FMath::Min(X0, P.X);
+		X1 = FMath::Max(X1, P.X);
+	}
+	FLeafletShape Shape;
+	Shape.WidthToLength = X1 - X0;
+	const double Span = 1.0 - 2.0 * Shape.Margin;
+	for (const FVector2D& P : Pts)
+	{
+		Shape.Outline.Add(FVector2D(Shape.Margin + (P.X - X0) / (X1 - X0) * Span, Shape.Margin + (1.0 - P.Y) * Span));
+	}
+	if (ShoelaceUv(Shape.Outline) < 0.0)
+	{
+		Algo::Reverse(Shape.Outline);
+	}
+	const double MidU = Shape.Margin + (0.0 - X0) / (X1 - X0) * Span;
+	Shape.TipUv = FVector2D(MidU, Shape.Margin);
+	Shape.BaseUv = FVector2D(MidU, 1.0 - Shape.Margin);
+	return Shape;
 }
 
 double FLeafletShape::AreaMm2() const

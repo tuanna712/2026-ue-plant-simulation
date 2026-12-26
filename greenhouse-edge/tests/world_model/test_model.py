@@ -50,13 +50,14 @@ def test_settings_and_registry_load_from_config():
     settings = DiseaseSettings.load(EDGE_ROOT / "config" / "disease_settings.yaml")
     assert settings.latent_days == 4 and settings.seeds.per_plant == 2
     leaves = LeafRegistry.load(EDGE_ROOT / "config" / "leaf_ids.json")
-    assert len(leaves) == 100
-    assert {p: len(ls) for p, ls in leaves.plants().items()} == {p: 20 for p in range(5)}
+    per_plant = {p: len(ls) for p, ls in leaves.plants().items()}
+    assert sorted(per_plant) == list(range(5))
+    assert all(100 <= n <= 400 for n in per_plant.values())
     for leaf in leaves:
-        assert leaf.plant_id == (leaf.leaf_id - 1) // 20
+        assert leaf.plant_id == (leaf.leaf_id - 1) // 400  # leaf_id = plant_id * 400 + index + 1
         for n in leaf.neighbours:
             assert leaves[n].plant_id == leaf.plant_id and leaf.leaf_id in leaves[n].neighbours
-    assert sum(1 for leaf in leaves if leaf.neighbours) >= 50
+    assert sum(1 for leaf in leaves if leaf.neighbours) >= len(leaves) // 2
 
 
 def test_missing_setting_raises(tmp_path):

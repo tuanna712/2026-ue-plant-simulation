@@ -27,7 +27,7 @@ struct GREENHOUSESIM_API FLeafletInfo
  * Gives a plant its PlantId and each leaflet a LeafId. Custom Stencil is 8 bit, so a leaflet's Custom Stencil value
  * holds the id's low byte; ASimCameraRig switches every plant to the high byte for a second stencil pass
  * (SetStencilByteInWorld) and back, and combines the two images into 16-bit ids.
- * LeafId = PlantId * LeafletsPerPlant + index + 1 (stable across reloads and the same as the placeholder registry).
+ * LeafId = PlantId * MaxLeafletsPerPlant + index + 1 (stable across reloads).
  */
 UCLASS(ClassGroup = (Greenhouse), meta = (BlueprintSpawnableComponent))
 class GREENHOUSESIM_API UPlantIdentityComponent : public UActorComponent
@@ -36,6 +36,9 @@ class GREENHOUSESIM_API UPlantIdentityComponent : public UActorComponent
 
 public:
 	static constexpr int32 MaxLeafId = 65535;
+
+	/** Leaf id stride between plants: LeafId = PlantId * MaxLeafletsPerPlant + index + 1, so 163 plants fit in 16 bits. */
+	static constexpr int32 MaxLeafletsPerPlant = 400;
 
 	UPlantIdentityComponent();
 

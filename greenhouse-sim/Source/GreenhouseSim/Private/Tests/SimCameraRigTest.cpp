@@ -137,9 +137,16 @@ bool FSimCameraBackProjectionTest::RunTest(const FString& Parameters)
 	Sun->GetComponent()->SetIntensity(6.f);
 	FinishCompiling();
 
-	const int32 Leaf = 20;
+	// The largest leaflet, so the 33 x 33 pixel window at 30 cm stays on it.
+	int32 Largest = 0;
+	for (int32 Index = 1; Index < Plant->Placements.Num(); ++Index)
+	{
+		Largest = Plant->Placements[Index].LengthMm > Plant->Placements[Largest].LengthMm ? Index : Largest;
+	}
+	const int32 Leaf = Plant->Identity->Leaflets[Largest].LeafId;
+	const FLeafletShape Shape = Plant->LeafletShape(Plant->Placements[Largest].OutlineIndex, Plant->Placements[Largest].LengthMm);
 	FVector Point, Normal;
-	if (!TestTrue(TEXT("leaflet point"), Plant->LeafletWorldPoint(Leaf, FVector2D(0.5, 0.5), Point, &Normal)))
+	if (!TestTrue(TEXT("leaflet point"), Plant->LeafletWorldPoint(Leaf, (Shape.TipUv + Shape.BaseUv) / 2, Point, &Normal)))
 	{
 		return false;
 	}
@@ -378,10 +385,10 @@ bool FSimCameraStencilAbove255Test::RunTest(const FString& Parameters)
 		AddInfo(TEXT("skipped: no renderer (-nullrhi)"));
 		return true;
 	}
-	// Same view as StencilMatchesLeafRegistry, with plants whose ids straddle 255 (241..260 and 261..280, 256 has low byte 0).
+	// Same view as StencilMatchesLeafRegistry. Plant 0 has ids below 256, plant 1 ids from 401 (two stencil passes).
 	FTestWorld TestWorld;
 	UWorld* World = TestWorld.World;
-	TArray<ATomatoPlant*> Plants = {TestWorld.SpawnPlant(12, FVector(0, 0, 0)), TestWorld.SpawnPlant(13, FVector(0, 50, 0))};
+	TArray<ATomatoPlant*> Plants = {TestWorld.SpawnPlant(0, FVector(0, 0, 0)), TestWorld.SpawnPlant(1, FVector(0, 50, 0))};
 	FinishCompiling();
 	const FVector CameraPos(-75, 25, 45);
 	ASimCameraRig* Rig = World->SpawnActor<ASimCameraRig>(CameraPos, FRotationMatrix::MakeFromX(FVector(0, 25, 45) - CameraPos).Rotator());
@@ -442,10 +449,11 @@ bool FSimCameraStencilAbove255Test::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("leaflets back on their low byte after the capture"), bRestored);
 
-	// Plants with ids up to 255 only need one pass.
+	// A lone plant 0 has ids up to 255 and needs only one pass.
 	FTestWorld SmallWorld;
-	SmallWorld.SpawnPlant(0);
-	TestEqual(TEXT("small level: max id 20"), UPlantIdentityComponent::MaxLeafIdInWorld(SmallWorld.World), 20);
+	const ATomatoPlant* Small = SmallWorld.SpawnPlant(0);
+	TestEqual(TEXT("small level: max id = leaflet count"), UPlantIdentityComponent::MaxLeafIdInWorld(SmallWorld.World), Small->Leaflets.Num());
+	TestTrue(TEXT("small level: under 256"), Small->Leaflets.Num() <= 255);
 	return true;
 }
 

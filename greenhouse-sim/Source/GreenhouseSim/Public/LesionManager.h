@@ -113,7 +113,7 @@ private:
 
 	TMap<int32, FLeafletRef> FindLeaflets() const;
 	UMaterialInstanceDynamic* LeafletMaterial(UPrimitiveComponent* Leaflet);
-	void DrawLesions(UTextureRenderTarget2D* Target, const TArray<const FLesionState*>& Lesions, const FVector2D& LeafletSizeMm);
+	void DrawLesions(UTextureRenderTarget2D* Target, const TArray<const FLesionState*>& Lesions, const FVector2D& MmPerUv);
 
 	UPROPERTY(Transient)
 	FDayStateMsg DayState;

@@ -13,21 +13,31 @@ DEFINE_LOG_CATEGORY_STATIC(LogTomatoPlant, Log, All);
 
 namespace
 {
-	constexpr int32 GridU = 10; // vertices along the leaflet (petiole to tip)
-	constexpr int32 GridV = 6;  // vertices across
-	constexpr float GoldenAngleDeg = 137.5f;
-	const TCHAR* DefaultStemMesh = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+	const TCHAR* CylinderMesh = TEXT("/Engine/BasicShapes/Cylinder.Cylinder"); // 100 cm tall and wide, pivot at the centre
+	const TCHAR* SphereMesh = TEXT("/Engine/BasicShapes/Sphere.Sphere");       // 100 cm wide, pivot at the centre
 	const TCHAR* DefaultMaterial = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 	const FLinearColor LeafGreen(0.08f, 0.32f, 0.06f);
-	const FLinearColor StemGreen(0.18f, 0.35f, 0.10f);
+	const FLinearColor StemGreen(0.16f, 0.30f, 0.08f);
+	const FLinearColor StringColor(0.75f, 0.72f, 0.62f);
+	const FLinearColor FruitGreen(0.14f, 0.36f, 0.05f);
+	const FLinearColor FruitOrange(0.80f, 0.32f, 0.04f);
+	const FLinearColor FruitRed(0.55f, 0.03f, 0.02f);
+	constexpr int32 TubeSides = 6;
+	constexpr int32 RachisSegments = 10;
+	constexpr double StringDiameterCm = 0.3;
+	constexpr double StemNodeSkip = 1e-3;
 
-	UMaterialInterface* LoadOrTint(UObject* Outer, const TSoftObjectPtr<UMaterialInterface>& Override, const FLinearColor& Tint)
+	UMaterialInterface* LoadOrTint(UObject* Outer, const TSoftObjectPtr<UMaterialInterface>& Override, const FLinearColor& Tint, bool bTintOverride = false)
 	{
-		if (UMaterialInterface* Material = Override.LoadSynchronous())
+		UMaterialInterface* Base = Override.LoadSynchronous();
+		if (Base && !bTintOverride)
 		{
-			return Material;
+			return Base;
 		}
-		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, DefaultMaterial);
+		if (!Base)
+		{
+			Base = LoadObject<UMaterialInterface>(nullptr, DefaultMaterial);
+		}
 		if (!Base)
 		{
 			return nullptr;
@@ -37,15 +47,115 @@ namespace
 		return Instance;
 	}
 
-	double TriangleAreaSum(const TArray<FVector>& Vertices, const TArray<int32>& Triangles)
+	FLinearColor RipeColor(double Ripeness)
 	{
-		double Area = 0.0;
-		for (int32 T = 0; T + 2 < Triangles.Num(); T += 3)
+		return Ripeness < 0.5 ? FMath::Lerp(FruitGreen, FruitOrange, float(Ripeness * 2.0)) : FMath::Lerp(FruitOrange, FruitRed, float(Ripeness * 2.0 - 1.0));
+	}
+
+	/** Woody parts in one mesh section: open tubes along polylines. */
+	struct FTubeMesh
+	{
+		TArray<FVector> Vertices;
+		TArray<FVector> Normals;
+		TArray<FVector2D> UVs;
+		TArray<int32> Triangles;
+
+		void Add(const TArray<FVector>& Points, const TArray<double>& Radii)
 		{
-			const FVector& A = Vertices[Triangles[T]];
-			Area += 0.5 * FVector::CrossProduct(Vertices[Triangles[T + 1]] - A, Vertices[Triangles[T + 2]] - A).Size();
+			const int32 N = Points.Num();
+			if (N < 2 || Radii.Num() != N)
+			{
+				return;
+			}
+			const int32 First = Vertices.Num();
+			FVector Normal = FVector::ZeroVector;
+			for (int32 K = 0; K < N; ++K)
+			{
+				const FVector Tangent = (Points[FMath::Min(K + 1, N - 1)] - Points[FMath::Max(K - 1, 0)]).GetSafeNormal();
+				if (K == 0)
+				{
+					Normal = FVector::CrossProduct(Tangent, FMath::Abs(Tangent.Z) < 0.9 ? FVector::UpVector : FVector::ForwardVector).GetSafeNormal();
+				}
+				else
+				{
+					Normal = (Normal - Tangent * FVector::DotProduct(Normal, Tangent)).GetSafeNormal(); // parallel transport: no twist
+				}
+				const FVector Binormal = FVector::CrossProduct(Tangent, Normal);
+				for (int32 S = 0; S < TubeSides; ++S)
+				{
+					const double Angle = 2.0 * UE_DOUBLE_PI * S / TubeSides;
+					const FVector Out = Normal * FMath::Cos(Angle) + Binormal * FMath::Sin(Angle);
+					Vertices.Add(Points[K] + Out * Radii[K]);
+					Normals.Add(Out);
+					UVs.Add(FVector2D(double(S) / TubeSides, double(K)));
+				}
+			}
+			for (int32 K = 0; K + 1 < N; ++K)
+			{
+				for (int32 S = 0; S < TubeSides; ++S)
+				{
+					const int32 A = First + K * TubeSides + S;
+					const int32 B = First + K * TubeSides + (S + 1) % TubeSides;
+					const int32 C = A + TubeSides;
+					const int32 D = B + TubeSides;
+					AddFacing(A, C, B);
+					AddFacing(B, C, D);
+				}
+			}
 		}
-		return Area;
+
+		/** Adds the triangle wound so its engine face normal, -(B - A) x (C - A), points along the vertex normals. */
+		void AddFacing(int32 A, int32 B, int32 C)
+		{
+			const FVector Face = -FVector::CrossProduct(Vertices[B] - Vertices[A], Vertices[C] - Vertices[A]);
+			if (FVector::DotProduct(Face, Normals[A] + Normals[B] + Normals[C]) >= 0.0)
+			{
+				Triangles.Append({A, B, C});
+			}
+			else
+			{
+				Triangles.Append({A, C, B});
+			}
+		}
+	};
+
+	/** A rachis as a polyline from its base (s = 0) to its tip (s = 1). */
+	struct FRachis
+	{
+		TArray<FVector> Points;
+
+		void At(double S, FVector& OutPoint, FVector& OutTangent) const
+		{
+			const double F = FMath::Clamp(S, 0.0, 1.0) * (Points.Num() - 1);
+			const int32 I = FMath::Min(int32(F), Points.Num() - 2);
+			OutTangent = (Points[I + 1] - Points[I]).GetSafeNormal();
+			OutPoint = FMath::Lerp(Points[I], Points[I + 1], F - I);
+		}
+	};
+
+	/** Rotation of a leaflet whose midrib points along Dir, with its front facing as close to Up as it can, rolled by RollDeg. */
+	FQuat LeafletRotation(const FVector& Dir, const FVector& Up, double RollDeg)
+	{
+		const FQuat Facing = FRotationMatrix::MakeFromXZ(Dir, Up).ToQuat();
+		return FQuat(Dir.GetSafeNormal(), FMath::DegreesToRadians(RollDeg)) * Facing;
+	}
+
+	UStaticMeshComponent* AddPart(ATomatoPlant* Plant, const FString& Name, UStaticMesh* Mesh, UMaterialInterface* Material,
+		const FVector& Location, const FQuat& Rotation, const FVector& Scale)
+	{
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Plant, *Name);
+		Part->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+		Part->SetMobility(EComponentMobility::Movable);
+		Part->SetupAttachment(Plant->Root);
+		Part->SetStaticMesh(Mesh);
+		Part->SetMaterial(0, Material);
+		// Queries only: anything drawn in front of a leaflet must also block the ground-truth traces.
+		Part->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Part->SetCollisionResponseToAllChannels(ECR_Block);
+		Part->SetRelativeTransform(FTransform(Rotation, Location, Scale));
+		Part->RegisterComponent();
+		Plant->Parts.Add(Part);
+		return Part;
 	}
 }
 
@@ -56,9 +166,10 @@ ATomatoPlant::ATomatoPlant()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 
-	Stem = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Stem"));
+	Stem = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Stem"));
 	Stem->SetupAttachment(Root);
-	Stem->SetMobility(EComponentMobility::Movable); // the root is movable; a static child of it is not allowed
+	Stem->bUseComplexAsSimpleCollision = true;
+	Stem->SetCollisionProfileName(TEXT("BlockAll"));
 
 	Identity = CreateDefaultSubobject<UPlantIdentityComponent>(TEXT("Identity"));
 }
@@ -85,183 +196,324 @@ void ATomatoPlant::OnConstruction(const FTransform& Transform)
 	RebuildPlant();
 }
 
-void ATomatoPlant::ClearLeaflets()
+void ATomatoPlant::ClearParts()
 {
+	// Move the old components out of the way first: the rebuilt ones reuse their names, and a new object must not
+	// replace one whose render resources are still being released.
+	auto Retire = [](UPrimitiveComponent* Component)
+	{
+		if (IsValid(Component))
+		{
+			Component->Rename(nullptr, nullptr, REN_DontCreateRedirectors | REN_NonTransactional);
+			Component->DestroyComponent();
+		}
+	};
 	for (UProceduralMeshComponent* Leaflet : Leaflets)
 	{
-		if (IsValid(Leaflet))
-		{
-			Leaflet->DestroyComponent();
-		}
+		Retire(Leaflet);
 	}
 	Leaflets.Reset();
-	for (UStaticMeshComponent* Rachis : Rachises)
+	for (UStaticMeshComponent* Part : Parts)
 	{
-		if (IsValid(Rachis))
-		{
-			Rachis->DestroyComponent();
-		}
+		Retire(Part);
 	}
-	Rachises.Reset();
+	Parts.Reset();
+	Placements.Reset();
+	MeshCache.Reset();
+	NumLeaves = 0;
+	NumFruits = 0;
 }
 
-FVector ATomatoPlant::LeafletLocalPoint(const UPlantConfig& InConfig, double U, double V, FVector* OutNormal)
+int32 ATomatoPlant::NumOutlines() const
 {
-	const double Length = InConfig.LeafletLengthMm / 10.0; // cm
-	const double Width = InConfig.LeafletWidthMm / 10.0;
-	const double Cup = 0.08 * Width;    // edges rise this much above the midrib
-	const double Droop = 0.10 * Length; // tip sinks this much
-	const double Across = V - 0.5;
-	if (OutNormal)
-	{
-		const double DzDx = -2.0 * Droop * U / Length;
-		const double DzDy = 8.0 * Cup * Across / Width;
-		*OutNormal = FVector(-DzDx, -DzDy, 1.0).GetSafeNormal();
-	}
-	return FVector(U * Length, Across * Width, Cup * 4.0 * Across * Across - Droop * U * U);
+	const int32 FromConfig = GetConfig().LeafletOutlines.Num();
+	return FromConfig > 0 ? FromConfig : GeneratedOutlines;
 }
 
-void ATomatoPlant::BuildLeafletGrid(const UPlantConfig& InConfig, TArray<FVector>& OutVertices, TArray<FVector>& OutNormals,
-	TArray<FVector2D>& OutUVs, TArray<int32>& OutTriangles)
+FLeafletShape ATomatoPlant::LeafletShape(int32 OutlineIndex, double LengthMm) const
 {
-	OutVertices.Reset();
-	OutNormals.Reset();
-	OutUVs.Reset();
-	OutTriangles.Reset();
-	for (int32 IU = 0; IU < GridU; ++IU)
+	const TArray<FLeafletOutline>& Outlines = GetConfig().LeafletOutlines;
+	FLeafletShape Shape;
+	if (Outlines.Num() > 0)
 	{
-		const double U = double(IU) / (GridU - 1);
-		for (int32 IV = 0; IV < GridV; ++IV)
-		{
-			const double V = double(IV) / (GridV - 1);
-			FVector Normal;
-			OutVertices.Add(LeafletLocalPoint(InConfig, U, V, &Normal));
-			OutNormals.Add(Normal);
-			OutUVs.Add(FVector2D(U, V));
-		}
+		const FLeafletOutline& Source = Outlines[((OutlineIndex % Outlines.Num()) + Outlines.Num()) % Outlines.Num()];
+		Shape.Outline = Source.Outline;
+		Shape.TipUv = Source.TipUv;
+		Shape.BaseUv = Source.BaseUv;
+		Shape.Margin = Source.Margin;
+		Shape.WidthToLength = Source.WidthToLength;
 	}
-	auto Index = [](int32 IU, int32 IV) { return IU * GridV + IV; };
-	for (int32 IU = 0; IU + 1 < GridU; ++IU)
+	else
 	{
-		for (int32 IV = 0; IV + 1 < GridV; ++IV)
-		{
-			const int32 A = Index(IU, IV), B = Index(IU, IV + 1), C = Index(IU + 1, IV), D = Index(IU + 1, IV + 1);
-			OutTriangles.Append({A, B, C, C, B, D}); // front face (+Z), same winding as the engine's grid helper
-		}
+		Shape = FLeafletShape::Generated(((OutlineIndex % GeneratedOutlines) + GeneratedOutlines) % GeneratedOutlines);
 	}
+	Shape.LengthMm = LengthMm;
+	return Shape;
+}
+
+const FLeafletMeshData* ATomatoPlant::LeafletMesh(int32 Index) const
+{
+	if (!Placements.IsValidIndex(Index))
+	{
+		return nullptr;
+	}
+	if (MeshCache.Num() != Placements.Num())
+	{
+		MeshCache.Reset();
+		MeshCache.SetNum(Placements.Num());
+	}
+	if (!MeshCache[Index])
+	{
+		const FLeafletPlacement& P = Placements[Index];
+		MeshCache[Index] = MakeShared<FLeafletMeshData>(FLeafletMesh::Build(LeafletShape(P.OutlineIndex, P.LengthMm), P.Bend(), P.Seed));
+	}
+	return MeshCache[Index].Get();
 }
 
 void ATomatoPlant::RebuildPlant()
 {
-	ClearLeaflets();
+	ClearParts();
 	const UPlantConfig& Cfg = GetConfig();
-
-	// Stem: engine cylinder is 100 cm tall, 100 cm wide, pivot at its center.
-	UStaticMesh* StemMesh = Cfg.StemMesh.LoadSynchronous();
-	if (!StemMesh)
-	{
-		StemMesh = LoadObject<UStaticMesh>(nullptr, DefaultStemMesh);
-	}
-	Stem->SetStaticMesh(StemMesh);
-	Stem->SetRelativeLocation(FVector(0, 0, Cfg.PlantHeightCm / 2));
-	Stem->SetRelativeScale3D(FVector(Cfg.StemDiameterCm / 100.0, Cfg.StemDiameterCm / 100.0, Cfg.PlantHeightCm / 100.0));
-	Stem->SetMaterial(0, LoadOrTint(this, Cfg.StemMaterial, StemGreen));
-
-	TArray<FVector> Vertices, Normals;
-	TArray<FVector2D> UVs;
-	TArray<int32> Triangles;
-	BuildLeafletGrid(Cfg, Vertices, Normals, UVs, Triangles);
-
-	// Back face: same vertices and UVs, flipped normals and winding, so the leaflet is visible from below.
-	TArray<FVector> BackNormals;
-	for (const FVector& N : Normals)
-	{
-		BackNormals.Add(-N);
-	}
-	TArray<int32> BackTriangles;
-	for (int32 T = 0; T + 2 < Triangles.Num(); T += 3)
-	{
-		BackTriangles.Append({Triangles[T], Triangles[T + 2], Triangles[T + 1]});
-	}
-
-	UMaterialInterface* LeafMaterial = LoadOrTint(this, Cfg.LeafletMaterial, LeafGreen);
 	const int32 PlantId = GetPlantId();
 	FRandomStream Random(Cfg.RandomSeed * 7919 + PlantId);
-	const int32 Count = Cfg.LeafletsPerPlant;
 
-	const int32 PerLeaf = FMath::Max(1, Cfg.LeafletsPerLeaf);
-	const int32 NumLeaves = FMath::DivideAndRoundUp(Count, PerLeaf);
-	const double StemRadius = Cfg.StemDiameterCm / 2;
-	const double RachisDiameterCm = FMath::Max(0.2, Cfg.StemDiameterCm / 3);
+	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, CylinderMesh);
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, SphereMesh);
+	UMaterialInterface* StemMaterial = LoadOrTint(this, Cfg.StemMaterial, StemGreen);
+	UMaterialInterface* LeafMaterial = LoadOrTint(this, Cfg.LeafletMaterial, LeafGreen);
+
+	const int32 LeafCount = FMath::Max(1, Cfg.LeafCount);
+	const double StemHeight = Cfg.StemHeightCm();
+	auto StemRadiusAt = [&](double Z) { return 0.5 * FMath::Lerp(Cfg.StemDiameterBaseCm, Cfg.StemDiameterTopCm, FMath::Clamp(Z / StemHeight, 0.0, 1.0)); };
+
+	// Nodes: each leaf's height and yaw; the stem steps away from each leaf (sympodial zigzag).
+	TArray<double> NodeZ, NodeYaw;
+	TArray<FVector> StemPoints = {FVector::ZeroVector};
+	TArray<double> StemRadii = {StemRadiusAt(0.0)};
+	for (int32 I = 0; I < LeafCount; ++I)
+	{
+		NodeZ.Add(Cfg.FirstLeafHeightCm + I * Cfg.InternodeCm + Random.FRandRange(-0.1f, 0.1f) * Cfg.InternodeCm);
+		NodeYaw.Add(I * Cfg.PhyllotaxisDeg + Random.FRandRange(-8.f, 8.f));
+		const FVector Away = -FRotator(0, NodeYaw[I], 0).Vector() * (0.5 * Cfg.StemZigzagCm * (I % 2 == 0 ? 1.0 : 0.7));
+		StemPoints.Add(FVector(Away.X, Away.Y, FMath::Max(NodeZ[I], StemPoints.Last().Z + StemNodeSkip)));
+		StemRadii.Add(StemRadiusAt(NodeZ[I]));
+	}
+	StemPoints.Add(FVector(StemPoints.Last().X * 0.5, StemPoints.Last().Y * 0.5, FMath::Max(StemHeight, StemPoints.Last().Z + 1.0)));
+	StemRadii.Add(StemRadiusAt(StemHeight) * 0.6);
+
+	FTubeMesh Wood;
+	Wood.Add(StemPoints, StemRadii);
 
 	TArray<UPrimitiveComponent*> Created;
 	TArray<FString> Names;
-	for (int32 LeafIndex = 0; LeafIndex < NumLeaves; ++LeafIndex)
+	bool bCapped = false;
+	const int32 MaxLeaflets = UPlantIdentityComponent::MaxLeafletsPerPlant;
+
+	auto AddLeaflet = [&](const FLeafletPlacement& Placement, const FVector& Base, const FQuat& Rotation)
 	{
-		// Compound leaf: from 25 % to 85 % of the height, golden-angle yaw, rachis drooping a little.
-		const double HeightT = NumLeaves > 1 ? double(LeafIndex) / (NumLeaves - 1) : 0.5;
-		const double Height = Cfg.PlantHeightCm * (0.25 + 0.60 * HeightT) + Random.FRandRange(-2.f, 2.f);
-		const double LeafYaw = LeafIndex * GoldenAngleDeg + Random.FRandRange(-10.f, 10.f);
-		const double RachisPitch = -Random.FRandRange(5.f, 20.f);
-		const FVector Origin = FRotator(0, LeafYaw, 0).RotateVector(FVector(StemRadius, 0, Height));
-		const FVector Along = FRotator(RachisPitch, LeafYaw, 0).Vector();
-		const FVector Side = FRotator(0, LeafYaw + 90, 0).Vector();
-		const double RachisLength = Cfg.RachisLengthCm;
-
-		UStaticMeshComponent* Rachis = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("Plant%02d_Rachis%02d"), PlantId, LeafIndex));
-		Rachis->CreationMethod = EComponentCreationMethod::UserConstructionScript;
-		Rachis->SetMobility(EComponentMobility::Movable);
-		Rachis->SetupAttachment(Root);
-		Rachis->SetStaticMesh(StemMesh);
-		Rachis->SetMaterial(0, Stem->GetMaterial(0));
-		Rachis->SetRelativeLocationAndRotation(Origin + Along * (RachisLength / 2), FRotationMatrix::MakeFromZ(Along).Rotator());
-		Rachis->SetRelativeScale3D(FVector(RachisDiameterCm / 100.0, RachisDiameterCm / 100.0, RachisLength / 100.0));
-		Rachis->RegisterComponent();
-		Rachises.Add(Rachis);
-
-		// Leaflets on this leaf: pairs along the rachis, the last one at the tip.
-		const int32 OnLeaf = FMath::Min(PerLeaf, Count - LeafIndex * PerLeaf);
-		const int32 NumPairs = FMath::DivideAndRoundUp(OnLeaf - 1, 2);
-		for (int32 Position = 0; Position < OnLeaf; ++Position)
+		if (Placements.Num() >= MaxLeaflets)
 		{
-			const int32 Index = LeafIndex * PerLeaf + Position;
-			const bool bTerminal = Position == OnLeaf - 1;
-			FVector Base;
-			FRotator Rotation;
-			if (bTerminal)
-			{
-				Base = Origin + Along * RachisLength;
-				Rotation = FRotator(RachisPitch - Random.FRandRange(5.f, 15.f), LeafYaw + Random.FRandRange(-8.f, 8.f), Random.FRandRange(-10.f, 10.f));
-			}
-			else
-			{
-				const double SideSign = (Position % 2 == 0) ? 1.0 : -1.0;
-				const double T = RachisLength * double(Position / 2 + 1) / (NumPairs + 1);
-				Base = Origin + Along * T + Side * (SideSign * Cfg.PetioleLengthCm);
-				Rotation = FRotator(RachisPitch - Random.FRandRange(5.f, 20.f),
-					LeafYaw + SideSign * Cfg.LeafletAngleDeg + Random.FRandRange(-8.f, 8.f),
-					SideSign * Random.FRandRange(5.f, 20.f));
-			}
+			bCapped = true;
+			return;
+		}
+		const int32 Index = Placements.Num();
+		Placements.Add(Placement);
+		TSharedPtr<FLeafletMeshData> Mesh = MakeShared<FLeafletMeshData>(
+			FLeafletMesh::Build(LeafletShape(Placement.OutlineIndex, Placement.LengthMm), Placement.Bend(), Placement.Seed));
+		MeshCache.Add(Mesh);
 
-			const FString Name = FString::Printf(TEXT("Plant%02d_Leaflet%02d"), PlantId, Index);
-			UProceduralMeshComponent* Leaflet = NewObject<UProceduralMeshComponent>(this, *Name);
-			Leaflet->CreationMethod = EComponentCreationMethod::UserConstructionScript;
-			Leaflet->SetupAttachment(Root);
-			Leaflet->bUseComplexAsSimpleCollision = true;
-			Leaflet->CreateMeshSection(0, Vertices, Triangles, Normals, UVs, {}, {}, true);
-			Leaflet->CreateMeshSection(1, Vertices, BackTriangles, BackNormals, UVs, {}, {}, true);
-			Leaflet->SetMaterial(0, LeafMaterial);
-			Leaflet->SetMaterial(1, LeafMaterial);
-			Leaflet->SetCollisionProfileName(TEXT("BlockAll"));
-			Leaflet->SetRelativeLocationAndRotation(Base, Rotation);
-			Leaflet->RegisterComponent();
+		// Back face: same vertices and UVs, flipped normals and winding, so the leaflet is visible from below.
+		TArray<FVector> BackNormals;
+		BackNormals.Reserve(Mesh->Normals.Num());
+		for (const FVector& N : Mesh->Normals)
+		{
+			BackNormals.Add(-N);
+		}
+		TArray<int32> BackTriangles;
+		BackTriangles.Reserve(Mesh->Triangles.Num());
+		for (int32 T = 0; T + 2 < Mesh->Triangles.Num(); T += 3)
+		{
+			BackTriangles.Append({Mesh->Triangles[T], Mesh->Triangles[T + 2], Mesh->Triangles[T + 1]});
+		}
 
-			Leaflets.Add(Leaflet);
-			Created.Add(Leaflet);
-			Names.Add(Name);
+		const FString Name = FString::Printf(TEXT("Plant%02d_Leaflet%03d"), PlantId, Index);
+		UProceduralMeshComponent* Leaflet = NewObject<UProceduralMeshComponent>(this, *Name);
+		Leaflet->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+		Leaflet->SetupAttachment(Root);
+		Leaflet->bUseComplexAsSimpleCollision = true;
+		Leaflet->CreateMeshSection(0, Mesh->Vertices, Mesh->Triangles, Mesh->Normals, Mesh->UVs, {}, {}, true);
+		Leaflet->CreateMeshSection(1, Mesh->Vertices, BackTriangles, BackNormals, Mesh->UVs, {}, {}, true);
+		Leaflet->SetMaterial(0, LeafMaterial);
+		Leaflet->SetMaterial(1, LeafMaterial);
+		Leaflet->SetCollisionProfileName(TEXT("BlockAll"));
+		Leaflet->SetRelativeLocationAndRotation(Base, Rotation);
+		Leaflet->RegisterComponent();
+		Leaflets.Add(Leaflet);
+		Created.Add(Leaflet);
+		Names.Add(Name);
+	};
+
+	auto MakePlacement = [&](int32 Kind, int32 LeafIndex, double LengthMm, double Age)
+	{
+		FLeafletPlacement P;
+		P.Kind = Kind;
+		P.LeafIndex = LeafIndex;
+		P.OutlineIndex = Random.RandHelper(NumOutlines());
+		P.LengthMm = float(LengthMm);
+		// Bends scale with size so a small leaflet is not crumpled; old leaflets are flatter and droop more.
+		const double K = LengthMm / 60.0;
+		P.MidribFoldDeg = float(FMath::Lerp(18.0, 8.0, Age) + Random.FRandRange(-3.f, 3.f));
+		P.ArchMm = float(3.0 * K * Random.FRandRange(0.6f, 1.2f));
+		P.TipDroopMm = float((3.0 + 4.0 * Age) * K * Random.FRandRange(0.7f, 1.2f));
+		P.EdgeWaveMm = float(0.8 * K * Random.FRandRange(0.5f, 1.f));
+		P.EdgeWaves = 3.f;
+		P.TwistDeg = Random.FRandRange(-10.f, 10.f);
+		P.Seed = Random.RandHelper(1000000);
+		return P;
+	};
+
+	for (int32 I = 0; I < LeafCount; ++I)
+	{
+		const double Age = LeafCount > 1 ? double(LeafCount - 1 - I) / (LeafCount - 1) : 1.0; // 1 = lowest, oldest
+		const double Scale = FMath::Min(1.0, Cfg.YoungLeafScale + Age * 2.5) * Random.FRandRange(0.92f, 1.08f);
+		const double Length = Cfg.LeafLengthCm * Scale;
+		const double Rise = FMath::Lerp(Cfg.LeafRiseYoungDeg, Cfg.LeafRiseOldDeg, float(Age)) + Random.FRandRange(-5.f, 5.f);
+		const double Droop = FMath::Lerp(Cfg.RachisDroopYoungDeg, Cfg.RachisDroopOldDeg, float(Age)) + Random.FRandRange(-8.f, 8.f);
+		const FVector Out = FRotator(0, NodeYaw[I], 0).Vector();
+		const FVector StemAt = StemPoints[I + 1];
+
+		// Rachis: rises at Rise where it leaves the stem and bends down by Droop towards its tip.
+		FRachis Rachis;
+		Rachis.Points.Add(StemAt + Out * (StemRadiusAt(StemAt.Z) * 0.8));
+		for (int32 K = 0; K < RachisSegments; ++K)
+		{
+			const double S = (K + 0.5) / RachisSegments;
+			const double Pitch = FMath::DegreesToRadians(Rise - Droop * FMath::Pow(S, 1.2));
+			Rachis.Points.Add(Rachis.Points.Last() + (Out * FMath::Cos(Pitch) + FVector::UpVector * FMath::Sin(Pitch)) * (Length / RachisSegments));
+		}
+		TArray<double> RachisRadii;
+		for (int32 K = 0; K < Rachis.Points.Num(); ++K)
+		{
+			RachisRadii.Add(0.5 * Cfg.RachisDiameterCm * FMath::Sqrt(Scale) * FMath::Lerp(1.0, 0.4, double(K) / RachisSegments));
+		}
+		Wood.Add(Rachis.Points, RachisRadii);
+
+		const double Terminal = Cfg.TerminalLeafletLengthMm * Scale;
+		const double StalkRadius = 0.08 * FMath::Sqrt(Scale);
+		// A leaflet on the rachis at S: midrib Angle degrees off the rachis on side Sign, tilted down, front facing up.
+		auto PlaceOnRachis = [&](int32 Kind, double S, double Sign, double AngleDeg, double LengthMm, double StalkCm)
+		{
+			FVector At, Tangent;
+			Rachis.At(S, At, Tangent);
+			FVector Up = FVector::UpVector - Tangent * Tangent.Z;
+			Up = Up.IsNearlyZero() ? FVector::CrossProduct(Tangent, FVector::RightVector).GetSafeNormal() : Up.GetSafeNormal();
+			const FVector Side = FVector::CrossProduct(Up, Tangent).GetSafeNormal();
+			const double Angle = FMath::DegreesToRadians(AngleDeg);
+			const double Tilt = FMath::DegreesToRadians(Random.FRandRange(5.f, 15.f) + 15.0 * Age);
+			const FVector Flat = (Tangent * FMath::Cos(Angle) + Side * (Sign * FMath::Sin(Angle))).GetSafeNormal();
+			const FVector Dir = (Flat * FMath::Cos(Tilt) - Up * FMath::Sin(Tilt)).GetSafeNormal();
+			const FVector Base = At + Dir * StalkCm;
+			if (StalkCm > 0.05)
+			{
+				Wood.Add({At, Base}, {StalkRadius, StalkRadius * 0.8});
+			}
+			// Leaflets turn their faces towards the light: halfway between the rachis' up and the sky.
+			const FVector Facing = (Up + FVector::UpVector).GetSafeNormal();
+			AddLeaflet(MakePlacement(Kind, I, LengthMm, Age), Base, LeafletRotation(Dir, Facing, Random.FRandRange(-15.f, 15.f)));
+		};
+
+		const int32 Pairs = Random.RandRange(FMath::Min(Cfg.LeafletPairsMin, Cfg.LeafletPairsMax), FMath::Max(Cfg.LeafletPairsMin, Cfg.LeafletPairsMax));
+		const double Step = (1.0 - Cfg.PetioleFraction) / Pairs;
+		for (int32 J = 0; J < Pairs; ++J)
+		{
+			const double S = Cfg.PetioleFraction + J * Step;
+			const double Fraction = Pairs > 1 ? FMath::Lerp(0.6, 0.95, double(J) / (Pairs - 1)) : 0.8;
+			for (const double Sign : {1.0, -1.0})
+			{
+				const double LengthMm = Terminal * Fraction * Random.FRandRange(0.9f, 1.1f);
+				const double Stalk = Cfg.PetioluleLengthMm / 10.0 * LengthMm / FMath::Max(1.0, double(Cfg.TerminalLeafletLengthMm));
+				PlaceOnRachis(0, S + Random.FRandRange(-0.015f, 0.015f), Sign, Cfg.LeafletAngleDeg + Random.FRandRange(-8.f, 8.f), LengthMm, Stalk);
+			}
+			if (Random.FRand() < Cfg.IntercalaryChance)
+			{
+				for (const double Sign : {1.0, -1.0})
+				{
+					const double LengthMm = Terminal * Cfg.IntercalaryScale * Random.FRandRange(0.8f, 1.2f);
+					PlaceOnRachis(2, S + 0.5 * Step, Sign, 75.0 + Random.FRandRange(-10.f, 10.f), LengthMm, 0.1);
+				}
+			}
+		}
+		{
+			FVector Tip, Tangent;
+			Rachis.At(1.0, Tip, Tangent);
+			const double LengthMm = Terminal * Random.FRandRange(0.92f, 1.08f);
+			const FVector Dir = (Tangent - FVector::UpVector * 0.15).GetSafeNormal();
+			const FVector Base = Tip + Dir * (Cfg.PetioluleLengthMm / 10.0 * Scale);
+			Wood.Add({Tip, Base}, {StalkRadius, StalkRadius * 0.8});
+			AddLeaflet(MakePlacement(1, I, LengthMm, Age), Base, LeafletRotation(Dir, FVector::UpVector, Random.FRandRange(-10.f, 10.f)));
+		}
+		++NumLeaves;
+
+		// Fruit truss above every TrussEveryLeaves-th leaf, not in the young head.
+		if (Cfg.TrussEveryLeaves > 0 && I % Cfg.TrussEveryLeaves == Cfg.TrussEveryLeaves - 1 && I < LeafCount - 3 && Sphere)
+		{
+			const double Z = NodeZ[I] + 0.5 * Cfg.InternodeCm;
+			const FVector TrussOut = FRotator(0, NodeYaw[I] + 180.0 + Random.FRandRange(-40.f, 40.f), 0).Vector();
+			const FVector TrussSide = FVector::CrossProduct(FVector::UpVector, TrussOut);
+			const double Ripeness = FMath::Clamp((Age - 0.4) / 0.5, 0.0, 1.0);
+			const double Growth = FMath::Clamp(0.45 + Age * 1.2, 0.45, 1.0);
+			const int32 Count = Random.RandRange(FMath::Min(Cfg.FruitsPerTrussMin, Cfg.FruitsPerTrussMax), FMath::Max(Cfg.FruitsPerTrussMin, Cfg.FruitsPerTrussMax));
+			const double D0 = Cfg.FruitDiameterCm * Growth;
+			const FVector Start = FVector(0, 0, Z) + TrussOut * (StemRadiusAt(Z) + 1.0);
+			TArray<FVector> Peduncle = {FVector(0, 0, Z), Start + TrussOut * 2.0 + FVector(0, 0, 1.0)};
+			for (int32 F = 0; F < Count; ++F)
+			{
+				const double Diameter = D0 * Random.FRandRange(0.88f, 1.05f) * (1.0 - 0.04 * F);
+				const double Sway = (F % 2 == 0 ? 1.0 : -1.0) * 0.45 * D0;
+				const FVector Hang = Start + TrussOut * (2.0 + F * 0.4 * D0) + FVector(0, 0, -(0.4 + 0.3 * F) * D0);
+				const FVector Centre = Hang + TrussSide * Sway + FVector(0, 0, -0.5 * Diameter);
+				Peduncle.Add(Hang);
+				const double Ripe = FMath::Clamp(Ripeness + 0.2 * (1.0 - double(F) / Count) - 0.1 + Random.FRandRange(-0.05f, 0.05f), 0.0, 1.0);
+				UMaterialInterface* FruitMaterial = LoadOrTint(this, Cfg.FruitMaterial, RipeColor(Ripe), /*bTintOverride=*/true);
+				const FVector Size(Diameter / 100.0, Diameter / 100.0, Diameter * 0.9 / 100.0); // a little flattened
+				AddPart(this, FString::Printf(TEXT("Plant%02d_Fruit%02d"), PlantId, NumFruits), Sphere, FruitMaterial, Centre, FQuat::Identity, Size);
+				++NumFruits;
+			}
+			TArray<double> PeduncleRadii;
+			PeduncleRadii.Init(0.18, Peduncle.Num());
+			Wood.Add(Peduncle, PeduncleRadii);
 		}
 	}
-	Identity->AssignLeafIds(Created, Names, Count);
+	if (bCapped)
+	{
+		UE_LOG(LogTomatoPlant, Error, TEXT("Plant %d: more than %d leaflets; the rest are left out (leaf ids would overlap the next plant's)"), PlantId, MaxLeaflets);
+	}
+
+	Stem->ClearAllMeshSections();
+	Stem->CreateMeshSection(0, Wood.Vertices, Wood.Triangles, Wood.Normals, Wood.UVs, {}, {}, true);
+	Stem->SetMaterial(0, StemMaterial);
+
+	// Support string from the floor up past the head, beside the stem.
+	if (Cylinder)
+	{
+		const double Height = StemHeight + 60.0;
+		AddPart(this, FString::Printf(TEXT("Plant%02d_String"), PlantId), Cylinder, LoadOrTint(this, TSoftObjectPtr<UMaterialInterface>(), StringColor),
+			FVector(0.9, 0.0, Height / 2), FQuat::Identity, FVector(StringDiameterCm / 100.0, StringDiameterCm / 100.0, Height / 100.0));
+	}
+
+	Identity->AssignLeafIds(Created, Names, MaxLeaflets);
+}
+
+int32 ATomatoPlant::LeafletIndex(int32 LeafId) const
+{
+	for (int32 Index = 0; Index < Identity->Leaflets.Num(); ++Index)
+	{
+		if (Identity->Leaflets[Index].LeafId == LeafId)
+		{
+			return Leaflets.IsValidIndex(Index) && Leaflets[Index] == Identity->Leaflets[Index].Component ? Index : Leaflets.IndexOfByKey(Identity->Leaflets[Index].Component);
+		}
+	}
+	return INDEX_NONE;
 }
 
 UPrimitiveComponent* ATomatoPlant::FindLeaflet(int32 LeafId) const
@@ -278,14 +530,18 @@ UPrimitiveComponent* ATomatoPlant::FindLeaflet(int32 LeafId) const
 
 bool ATomatoPlant::LeafletWorldPoint(int32 LeafId, const FVector2D& Uv, FVector& OutPoint, FVector* OutNormal) const
 {
-	const UPrimitiveComponent* Leaflet = FindLeaflet(LeafId);
-	if (!Leaflet)
+	const int32 Index = LeafletIndex(LeafId);
+	const FLeafletMeshData* Mesh = LeafletMesh(Index);
+	if (!Mesh || !Leaflets[Index])
 	{
 		return false;
 	}
-	FVector LocalNormal;
-	const FVector Local = LeafletLocalPoint(GetConfig(), FMath::Clamp(Uv.X, 0.0, 1.0), FMath::Clamp(Uv.Y, 0.0, 1.0), &LocalNormal);
-	const FTransform& Xf = Leaflet->GetComponentTransform();
+	FVector Local, LocalNormal;
+	if (!Mesh->PointAtUv(Uv, Local, LocalNormal))
+	{
+		return false;
+	}
+	const FTransform& Xf = Leaflets[Index]->GetComponentTransform();
 	OutPoint = Xf.TransformPosition(Local);
 	if (OutNormal)
 	{
@@ -294,64 +550,77 @@ bool ATomatoPlant::LeafletWorldPoint(int32 LeafId, const FVector2D& Uv, FVector&
 	return true;
 }
 
-FVector2D ATomatoPlant::LeafletSizeMm() const
+FVector2D ATomatoPlant::LeafletMmPerUv(int32 LeafId) const
 {
-	return FVector2D(GetConfig().LeafletLengthMm, GetConfig().LeafletWidthMm);
+	const FLeafletMeshData* Mesh = LeafletMesh(LeafletIndex(LeafId));
+	return Mesh ? Mesh->MmPerUv : FVector2D::ZeroVector;
 }
 
 void ATomatoPlant::DescribeLeaflets(TArray<FLeafRecord>& OutRecords) const
 {
-	const UPlantConfig& Cfg = GetConfig();
-	TArray<FVector> Local, Normals;
-	TArray<FVector2D> UVs;
-	TArray<int32> Triangles;
-	BuildLeafletGrid(Cfg, Local, Normals, UVs, Triangles);
-
 	struct FWorldLeaflet
 	{
-		const FLeafletInfo* Info;
+		const FLeafletInfo* Info = nullptr;
+		const FLeafletMeshData* Mesh = nullptr;
+		int32 Index = INDEX_NONE;
 		TArray<FVector> Vertices;
+		FBox Box = FBox(ForceInit);
 	};
 	TArray<FWorldLeaflet> World;
 	for (const FLeafletInfo& Info : Identity->Leaflets)
 	{
-		if (!Info.Component)
+		const int32 Index = Info.Component ? Leaflets.IndexOfByKey(Info.Component) : INDEX_NONE;
+		const FLeafletMeshData* Mesh = LeafletMesh(Index);
+		if (!Mesh)
 		{
 			continue;
 		}
 		FWorldLeaflet& Entry = World.AddDefaulted_GetRef();
 		Entry.Info = &Info;
+		Entry.Mesh = Mesh;
+		Entry.Index = Index;
 		const FTransform& Xf = Info.Component->GetComponentTransform();
-		for (const FVector& P : Local)
+		for (const FVector& P : Mesh->Vertices)
 		{
 			Entry.Vertices.Add(Xf.TransformPosition(P));
+			Entry.Box += Entry.Vertices.Last();
 		}
 	}
 
-	const double NeighbourCm = Cfg.NeighbourDistanceMm / 10.0;
+	const double NeighbourCm = GetConfig().NeighbourDistanceMm / 10.0;
+	const double NeighbourSq = NeighbourCm * NeighbourCm;
 	for (const FWorldLeaflet& Leaf : World)
 	{
+		const FLeafletPlacement& Placement = Placements[Leaf.Index];
 		FLeafRecord& Record = OutRecords.AddDefaulted_GetRef();
 		Record.LeafId = Leaf.Info->LeafId;
 		Record.PlantId = GetPlantId();
 		Record.Name = Leaf.Info->Name;
-		Record.AreaMm2 = TriangleAreaSum(Leaf.Vertices, Triangles) * 100.0; // cm^2 -> mm^2
-		Record.MmPerUv = FMath::Sqrt(Record.AreaMm2);
+		Record.AreaMm2 = Leaf.Mesh->AreaMm2;
+		Record.MmPerU = Leaf.Mesh->MmPerUv.X;
+		Record.MmPerV = Leaf.Mesh->MmPerUv.Y;
+		Record.MmPerUv = FMath::Sqrt(Record.MmPerU * Record.MmPerV);
+		Record.Outline = LeafletShape(Placement.OutlineIndex, Placement.LengthMm).Outline;
+		const FBox Near = Leaf.Box.ExpandBy(NeighbourCm);
 		for (const FWorldLeaflet& Other : World)
 		{
-			if (&Other == &Leaf)
+			if (&Other == &Leaf || !Near.Intersect(Other.Box))
 			{
 				continue;
 			}
-			double MinSq = TNumericLimits<double>::Max();
-			for (const FVector& P : Leaf.Vertices)
+			bool bNear = false;
+			for (int32 P = 0; P < Leaf.Vertices.Num() && !bNear; ++P)
 			{
 				for (const FVector& Q : Other.Vertices)
 				{
-					MinSq = FMath::Min(MinSq, FVector::DistSquared(P, Q));
+					if (FVector::DistSquared(Leaf.Vertices[P], Q) <= NeighbourSq)
+					{
+						bNear = true;
+						break;
+					}
 				}
 			}
-			if (MinSq <= NeighbourCm * NeighbourCm)
+			if (bNear)
 			{
 				Record.Neighbours.Add(Other.Info->LeafId);
 			}

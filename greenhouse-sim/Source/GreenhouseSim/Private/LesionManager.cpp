@@ -142,7 +142,13 @@ UMaterialInstanceDynamic* ALesionManager::LeafletMaterial(UPrimitiveComponent* L
 	UMaterialInstanceDynamic* Instance = Cast<UMaterialInstanceDynamic>(Base);
 	if (!Instance || Instance->GetOuter() != Leaflet)
 	{
-		Instance = UMaterialInstanceDynamic::Create(Base, Leaflet);
+		// A shared dynamic instance (the plant's tinted fallback) cannot be a parent: copy it onto its parent instead.
+		UMaterialInstanceDynamic* Shared = Instance;
+		Instance = UMaterialInstanceDynamic::Create(Shared ? Shared->Parent.Get() : Base, Leaflet);
+		if (Shared)
+		{
+			Instance->CopyParameterOverrides(Shared);
+		}
 	}
 	for (int32 Slot = 0; Slot < Leaflet->GetNumMaterials(); ++Slot)
 	{
@@ -201,7 +207,7 @@ void ALesionManager::ApplyDayState(const FDayStateMsg& InDayState)
 			Target->InitAutoFormat(RenderTargetSize, RenderTargetSize);
 			Target->UpdateResourceImmediate(true);
 		}
-		DrawLesions(Target, Pair.Value, Leaflet.Plant->LeafletSizeMm());
+		DrawLesions(Target, Pair.Value, Leaflet.Plant->LeafletMmPerUv(Pair.Key));
 		if (UMaterialInstanceDynamic* Instance = LeafletMaterial(Leaflet.Component))
 		{
 			Instance->SetTextureParameterValue(LesionRTParam, Target);
@@ -210,7 +216,7 @@ void ALesionManager::ApplyDayState(const FDayStateMsg& InDayState)
 	}
 }
 
-void ALesionManager::DrawLesions(UTextureRenderTarget2D* Target, const TArray<const FLesionState*>& Lesions, const FVector2D& LeafletSizeMm)
+void ALesionManager::DrawLesions(UTextureRenderTarget2D* Target, const TArray<const FLesionState*>& Lesions, const FVector2D& MmPerUv)
 {
 	if (!FApp::CanEverRender() || Stamps.IsEmpty())
 	{
@@ -233,7 +239,7 @@ void ALesionManager::DrawLesions(UTextureRenderTarget2D* Target, const TArray<co
 			continue;
 		}
 		const double StampMm = 2.0 * Lesion->RadiusMm / StampOpaqueFraction;
-		const FVector2D Size(StampMm / LeafletSizeMm.X * CanvasSize.X, StampMm / LeafletSizeMm.Y * CanvasSize.Y);
+		const FVector2D Size(StampMm / MmPerUv.X * CanvasSize.X, StampMm / MmPerUv.Y * CanvasSize.Y);
 		const FVector2D Centre(Lesion->Uv.X * CanvasSize.X, Lesion->Uv.Y * CanvasSize.Y);
 		// Flip the stamp by lesion id so neighbours sharing a stamp still look different.
 		const bool bFlipX = (Lesion->LesionId / Stamps.Num()) % 2 == 1;
@@ -268,7 +274,7 @@ TArray<FLesionGT> ALesionManager::ComputeGroundTruth(const FGroundTruthView& Vie
 		{
 			continue;
 		}
-		const FVector2D SizeMm = Leaflet->Plant->LeafletSizeMm();
+		const FVector2D SizeMm = Leaflet->Plant->LeafletMmPerUv(Lesion.LeafId); // mm per UV unit across (u) and along (v)
 		int32 Total = 0;
 		int32 Visible = 0;
 		FBox2D Box(ForceInit);

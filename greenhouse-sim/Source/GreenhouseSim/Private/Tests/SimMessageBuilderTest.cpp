@@ -7,6 +7,7 @@
 #include "Misc/App.h"
 
 #include "LesionManager.h"
+#include "PlantIdentityComponent.h"
 #include "ProtocolCodec.h"
 #include "SimBridgeLink.h"
 #include "SimCameraRig.h"
@@ -137,8 +138,10 @@ bool FSimLevelFrameTest::RunTest(const FString& Parameters)
 		AddInfo(TEXT("skipped: no greenhouse level in a game world (run with -game on L_GreenhouseRow)"));
 		return true;
 	}
+	FinishCompiling(); // a freshly rebuilt level may still be compiling the stencil view's shaders
 	const FSimCapture Capture = Rig->CaptureFrame(7);
 	if (!TestTrue(TEXT("capture is valid"), Capture.IsValid())) { return false; }
+	if (!TestEqual(TEXT("capture has a stencil image"), Capture.Stencil.Num(), Capture.RgbK.Width * Capture.RgbK.Height)) { return false; }
 	const TArray<FLesionGT> Gt = Lesions->ComputeGroundTruth(Rig->RgbCapture, {Rig});
 	const FFrameMsg Frame = FSimMessageBuilder::MakeFrame(Capture, Lesions->GetDayState().SimDay, 0.0);
 	const FGroundTruthMsg GtMsg = FSimMessageBuilder::MakeGroundTruth(Capture, Gt);
@@ -192,9 +195,9 @@ bool FSimLevelFrameTest::RunTest(const FString& Parameters)
 		if (Leaf.Value < 400) { continue; } // only leaflets with a fair share of pixels
 		FLesionState& L = Probe.Lesions.AddDefaulted_GetRef();
 		L.LesionId = 1000 + Leaf.Key;
-		L.PlantId = (Leaf.Key - 1) / 20;
+		L.PlantId = (Leaf.Key - 1) / UPlantIdentityComponent::MaxLeafletsPerPlant;
 		L.LeafId = Leaf.Key;
-		L.Uv = FVector2D(0.5, 0.5);
+		L.Uv = FVector2D(0.5, 0.5); // inside every outline (midrib, half way)
 		L.RadiusMm = 6.0;
 		L.Stage = ELesionStage::Active;
 	}
@@ -214,6 +217,8 @@ bool FSimLevelFrameTest::RunTest(const FString& Parameters)
 	Visible.Sort();
 	Note(*this, FString::Printf(TEXT("probe: %d lesions on %d visible leaflets, %d in ground truth, %d centered on their own leaf; leaf ids in view: %s"),
 		Probe.Lesions.Num(), LeafPixels.Num(), ProbeGt.Num(), OnOwnLeaf, *FString::JoinBy(Visible, TEXT(" "), [](int32 Id) { return FString::FromInt(Id); })));
+	Note(*this, FString::Printf(TEXT("probe ground truth (leaf:size px): %s"), *FString::JoinBy(ProbeGt, TEXT(" "),
+		[](const FLesionGT& G) { return FString::Printf(TEXT("%d:%d"), G.LeafId, G.SizePx); })));
 	TestTrue(TEXT("probe lesions placed"), Probe.Lesions.Num() >= 5);
 	TestTrue(TEXT("most probe lesions are in the ground truth"), ProbeGt.Num() * 10 >= Probe.Lesions.Num() * 7);
 	TestTrue(TEXT("most ground-truth boxes sit on their own leaf"), OnOwnLeaf * 10 >= ProbeGt.Num() * 7);

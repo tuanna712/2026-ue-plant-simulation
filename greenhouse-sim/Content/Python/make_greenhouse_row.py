@@ -4,11 +4,16 @@ Run headless (from the repo root):
     UnrealEditor-Cmd greenhouse-sim/GreenhouseSim.uproject -run=pythonscript \
         -script=make_greenhouse_row.py -unattended -nullrhi -nosplash -nosound
 Or in the editor: Tools > Execute Python Script.
-Re-running rebuilds the level from scratch; DA_PlantConfig is kept if it exists (edit it in the editor).
+Re-running rebuilds the level from scratch; DA_PlantConfig is kept if it exists (edit it in the editor), except its
+leaflet outlines, which are copied from greenhouse-edge/data/leaflets/leaflets.json (make_leaflet_textures.py) when
+that file exists; without it the plants use the built-in generated outlines.
 Run make_lesion_assets.py first so the lesion manager gets the stamps and leaflets use M_Leaf,
 and make_camera_assets.py so the camera rig (D435Rig) finds its stencil material.
 Exits non-zero (in the commandlet) if a check fails.
 """
+
+import json
+import os
 
 import unreal
 
@@ -21,8 +26,10 @@ NUM_PLANTS = 5
 PLANT_SPACING_CM = 50.0
 FLOOR_SIZE_M = (10.0, 4.0)
 SUN_LUX = 6.0
-FLOOR_BOUNCE_LUX = 2.0  # about a third of the sun: light floor cover
-CAMERA_POSE_CM = (0.0, -50.0, 45.0)  # D435 rig: beside the middle plant, looking across the row (+Y)
+FLOOR_BOUNCE_LUX = 2.5  # about 40 % of the sun: light floor cover (raised from 2.0 for the denser B1b.5 canopy)
+CAMERA_POSE_CM = (0.0, -85.0, 70.0)  # D435 rig: in the aisle beside the middle plant, looking across the row (+Y)
+LEAFLETS_JSON = "../greenhouse-edge/data/leaflets/leaflets.json"  # relative to the project folder
+MAX_LEAFLETS_PER_PLANT = 400  # UPlantIdentityComponent::MaxLeafletsPerPlant: leaf_id = plant_id * 400 + index + 1
 
 assets = unreal.EditorAssetLibrary
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -51,6 +58,29 @@ def plant_config():
     assets.save_loaded_asset(config)
     log(f"created {path}")
     return config
+
+
+def load_leaflet_outlines(config):
+    path = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), LEAFLETS_JSON))
+    if not os.path.exists(path):
+        unreal.log_warning(f"make_greenhouse_row: no {path}; plants use the built-in generated outlines "
+                           "(run greenhouse-edge/tools/make_leaflet_textures.py --generate 12)")
+        config.set_editor_property("leaflet_outlines", [])
+    else:
+        with open(path, encoding="utf-8") as f:
+            leaflets = json.load(f)["leaflets"]
+        outlines = []
+        for entry in sorted(leaflets, key=lambda e: e["index"]):
+            outline = unreal.LeafletOutline()
+            outline.set_editor_property("outline", [unreal.Vector2D(u, v) for u, v in entry["outline"]])
+            outline.set_editor_property("tip_uv", unreal.Vector2D(*entry["tip_uv"]))
+            outline.set_editor_property("base_uv", unreal.Vector2D(*entry["base_uv"]))
+            outline.set_editor_property("margin", entry["margin"])
+            outline.set_editor_property("width_to_length", entry["width_to_length"])
+            outlines.append(outline)
+        config.set_editor_property("leaflet_outlines", outlines)
+        log(f"{len(outlines)} leaflet outlines from {path}")
+    assets.save_loaded_asset(config, only_if_is_dirty=False)
 
 
 def spawn(cls, location, rotation=unreal.Rotator(0, 0, 0), label=None):
@@ -124,36 +154,38 @@ def build_camera():
     return rig
 
 
-def check_plants(plants, config):
-    per_plant = config.get_editor_property("leaflets_per_plant")
+def check_plants(plants):
     seen = set()
     for plant in plants:
         plant_id = plant.get_plant_id()
         leaflets = plant.identity.get_editor_property("leaflets")
-        if len(leaflets) != per_plant:
-            fail(f"plant {plant_id}: {len(leaflets)} leaflets, expected {per_plant}")
+        if not 100 <= len(leaflets) <= MAX_LEAFLETS_PER_PLANT:
+            fail(f"plant {plant_id}: {len(leaflets)} leaflets, expected 100..{MAX_LEAFLETS_PER_PLANT}")
         for index, info in enumerate(leaflets):
-            expected = plant_id * per_plant + index + 1
+            expected = plant_id * MAX_LEAFLETS_PER_PLANT + index + 1
             stencil = info.component.get_editor_property("custom_depth_stencil_value")
-            if info.leaf_id != expected or stencil != expected:
+            if info.leaf_id != expected or stencil != expected & 0xFF:
                 fail(f"plant {plant_id} leaflet {index}: leaf_id {info.leaf_id}, stencil {stencil}, expected {expected}")
             if not info.component.get_editor_property("render_custom_depth"):
                 fail(f"plant {plant_id} leaflet {index}: custom depth is off")
             seen.add(info.leaf_id)
-    if len(seen) != NUM_PLANTS * per_plant or max(seen) > 255:
-        fail(f"leaf ids not unique or above 255: {len(seen)} ids, max {max(seen)}")
+        log(f"plant {plant_id}: {plant.get_editor_property('num_leaves')} leaves, {len(leaflets)} leaflets, "
+            f"{plant.get_editor_property('num_fruits')} fruits")
+    if max(seen) > 65535:
+        fail(f"leaf ids above 65535: max {max(seen)}")
     log(f"{len(seen)} leaflets, leaf ids {min(seen)}..{max(seen)}, stencils match")
 
 
 def main():
     config = plant_config()
+    load_leaflet_outlines(config)
     world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
     if world is None:
         fail("could not create a blank map")
     build_lighting()
     build_floor()
     plants = build_plants(config)
-    check_plants(plants, config)
+    check_plants(plants)
     build_lesion_manager()
     build_camera()
 

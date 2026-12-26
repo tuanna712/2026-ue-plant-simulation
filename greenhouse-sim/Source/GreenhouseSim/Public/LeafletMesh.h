@@ -25,6 +25,13 @@ struct GREENHOUSESIM_API FLeafletShape
 	/** Shoelace area of the outline in mm² (one side). */
 	double AreaMm2() const;
 
+	/**
+	 * A tomato-like outline made here, for plants without outlines from leaflets.json (tests, a fresh checkout):
+	 * ovate, long pointed tip, uneven rounded teeth, a little asymmetric; both sides sampled at the same heights,
+	 * like make_leaflet_textures.py. Same seed, same outline.
+	 */
+	static FLeafletShape Generated(int32 Seed, int32 PointsPerSide = 80);
+
 	/** Reads every leaflet of a leaflets.json document. LengthMm keeps its default. */
 	static bool ParseJson(const FString& Json, TArray<FLeafletShape>& OutShapes, FString& OutError);
 };

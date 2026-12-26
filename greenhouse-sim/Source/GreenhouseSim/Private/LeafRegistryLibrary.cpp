@@ -70,17 +70,35 @@ FString ULeafRegistryLibrary::ToJson(const TArray<FLeafRecord>& Records)
 {
 	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
 	Root->SetStringField(TEXT("description"),
-		TEXT("Leaf registry exported from Unreal (ATomatoPlant). leaf_id = value in the stencil image (1..65535); area_mm2 = one side of the leaflet; ")
-		TEXT("mm_per_uv = millimeters per UV unit (sqrt of area, UV 0..1 per leaflet); neighbours = leaves of the same plant within the neighbour distance."));
+		TEXT("Leaf registry exported from Unreal (ATomatoPlant). leaf_id = value in the stencil image (1..65535); area_mm2 = one side of the leaflet ")
+		TEXT("(flat outline area); mm_per_u / mm_per_v = millimeters per UV unit across / along the leaflet (UV origin top-left, tip at the top); ")
+		TEXT("mm_per_uv = sqrt(mm_per_u * mm_per_v); outline = index into outlines (UV polygons, leaf tissue inside); ")
+		TEXT("neighbours = leaves of the same plant within the neighbour distance."));
+	TArray<TArray<FVector2D>> Outlines; // each distinct outline once
 	TArray<TSharedPtr<FJsonValue>> Leaves;
 	for (const FLeafRecord& Record : Records)
 	{
+		int32 OutlineIndex = INDEX_NONE;
+		if (!Record.Outline.IsEmpty())
+		{
+			OutlineIndex = Outlines.IndexOfByKey(Record.Outline);
+			if (OutlineIndex == INDEX_NONE)
+			{
+				OutlineIndex = Outlines.Add(Record.Outline);
+			}
+		}
 		TSharedRef<FJsonObject> Leaf = MakeShared<FJsonObject>();
 		Leaf->SetNumberField(TEXT("leaf_id"), Record.LeafId);
 		Leaf->SetNumberField(TEXT("plant_id"), Record.PlantId);
 		Leaf->SetStringField(TEXT("name"), Record.Name);
 		Leaf->SetNumberField(TEXT("area_mm2"), Round1(Record.AreaMm2));
+		Leaf->SetNumberField(TEXT("mm_per_u"), Round1(Record.MmPerU));
+		Leaf->SetNumberField(TEXT("mm_per_v"), Round1(Record.MmPerV));
 		Leaf->SetNumberField(TEXT("mm_per_uv"), Round1(Record.MmPerUv));
+		if (OutlineIndex != INDEX_NONE)
+		{
+			Leaf->SetNumberField(TEXT("outline"), OutlineIndex);
+		}
 		TArray<TSharedPtr<FJsonValue>> Neighbours;
 		for (int32 Id : Record.Neighbours)
 		{
@@ -90,6 +108,18 @@ FString ULeafRegistryLibrary::ToJson(const TArray<FLeafRecord>& Records)
 		Leaves.Add(MakeShared<FJsonValueObject>(Leaf));
 	}
 	Root->SetArrayField(TEXT("leaves"), Leaves);
+	TArray<TSharedPtr<FJsonValue>> OutlineValues;
+	for (const TArray<FVector2D>& Outline : Outlines)
+	{
+		TArray<TSharedPtr<FJsonValue>> Points;
+		for (const FVector2D& P : Outline)
+		{
+			Points.Add(MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{
+				MakeShared<FJsonValueNumber>(FMath::RoundToDouble(P.X * 1e6) / 1e6), MakeShared<FJsonValueNumber>(FMath::RoundToDouble(P.Y * 1e6) / 1e6)}));
+		}
+		OutlineValues.Add(MakeShared<FJsonValueArray>(Points));
+	}
+	Root->SetArrayField(TEXT("outlines"), OutlineValues);
 
 	FString Out;
 	TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Out);

@@ -12,6 +12,7 @@ from fake_sim.app import FakeSimResult
 from fake_sim.app import run as run_fake_sim
 from oracle_edge.app import run as run_oracle
 from profiles import load_profile
+from world_model.leaves import LeafRegistry
 from protocol import DayStateMsg, EdgeLink
 
 NUM_FRAMES = 100
@@ -191,7 +192,7 @@ def test_world_model_run_records_daily_state(profile):
     db = sqlite3.connect(oracle.db_path)
     assert db.execute("select policy from run").fetchone()[0] == "oracle"
     assert [r[0] for r in db.execute("select distinct sim_day from leaf_day order by sim_day")] == [0, 1, 2, 3]
-    assert db.execute("select count(*) from leaf").fetchone()[0] == 100
+    assert db.execute("select count(*) from leaf").fetchone()[0] == len(LeafRegistry.load(profile.leaf_registry))
     assert db.execute("select count(*) from spray").fetchone()[0] > 0
     hit_and_controlled = db.execute(
         "select count(*) from spray_hit h join lesion_day d on d.lesion_id = h.lesion_id and d.stage = 'controlled'"
