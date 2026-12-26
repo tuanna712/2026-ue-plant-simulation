@@ -228,7 +228,7 @@ cd greenhouse-edge && uv run pytest
 
 Each former open question has a default stored in a settings file, so it can be changed later without code changes. Full table with where each value lives: "Defaults" in [261224-0019-implementation-checklist.md](261224-0019-implementation-checklist.md).
 
-- Plants: placeholder plant (20 generated leaflets) until the real tomato assets arrive; 5 plants in dev.
+- Plants: placeholder plant (20 generated leaflets) until Task B1b replaces it with a procedural greenhouse tomato with leaflet outlines and textures from photos ([261224-2109-realistic-tomato-plant-plan.md](261224-2109-realistic-tomato-plant-plan.md)); 5 plants in dev.
 - Arm: UR5e.
 - Disease parameters: placeholder values in `config/disease_settings.yaml` (`r_s` 0.5 mm/day, `d` 30 mm, `L` 4 days, `r_spray` 25 mm, `P` 0.15/day, efficacy 0.9, protection 7 days); replace from the build plan before scored runs.
 - Season: 30 days, seeds 0–4 per policy.
