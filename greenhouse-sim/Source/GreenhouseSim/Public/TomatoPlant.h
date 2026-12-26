@@ -145,6 +145,10 @@ public:
 
 	static constexpr int32 GeneratedOutlines = 8;
 
+	/** Custom primitive data slots of a leaflet, read by M_Leaf: brightness offset (0 = as textured) and youth (0..1). */
+	static constexpr int32 LeafletBrightnessData = 0;
+	static constexpr int32 LeafletYouthData = 1;
+
 #if WITH_EDITOR
 	/** Writes greenhouse-edge/config/leaf_ids.json for every plant in this level. */
 	UFUNCTION(CallInEditor, Category = "Plant")

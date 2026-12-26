@@ -4,16 +4,14 @@ Run headless (from the repo root):
     UnrealEditor-Cmd greenhouse-sim/GreenhouseSim.uproject -run=pythonscript \
         -script=make_greenhouse_row.py -unattended -nullrhi -nosplash -nosound
 Or in the editor: Tools > Execute Python Script.
-Re-running rebuilds the level from scratch; DA_PlantConfig is kept if it exists (edit it in the editor), except its
-leaflet outlines, which are copied from greenhouse-edge/data/leaflets/leaflets.json (make_leaflet_textures.py) when
-that file exists; without it the plants use the built-in generated outlines.
-Run make_lesion_assets.py first so the lesion manager gets the stamps and leaflets use M_Leaf,
+Re-running rebuilds the level from scratch; DA_PlantConfig is kept if it exists (edit it in the editor).
+make_plant_assets.py fills its leaflet outlines and plant materials; without them the plants use the built-in
+generated outlines and plain colours.
+Run make_lesion_assets.py first so the lesion manager gets the stamps, make_plant_assets.py so the plants get
+their leaflet outlines and materials,
 and make_camera_assets.py so the camera rig (D435Rig) finds its stencil material.
 Exits non-zero (in the commandlet) if a check fails.
 """
-
-import json
-import os
 
 import unreal
 
@@ -28,7 +26,6 @@ FLOOR_SIZE_M = (10.0, 4.0)
 SUN_LUX = 6.0
 FLOOR_BOUNCE_LUX = 2.5  # about 40 % of the sun: light floor cover (raised from 2.0 for the denser B1b.5 canopy)
 CAMERA_POSE_CM = (0.0, -85.0, 70.0)  # D435 rig: in the aisle beside the middle plant, looking across the row (+Y)
-LEAFLETS_JSON = "../greenhouse-edge/data/leaflets/leaflets.json"  # relative to the project folder
 MAX_LEAFLETS_PER_PLANT = 400  # UPlantIdentityComponent::MaxLeafletsPerPlant: leaf_id = plant_id * 400 + index + 1
 
 assets = unreal.EditorAssetLibrary
@@ -60,27 +57,13 @@ def plant_config():
     return config
 
 
-def load_leaflet_outlines(config):
-    path = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), LEAFLETS_JSON))
-    if not os.path.exists(path):
-        unreal.log_warning(f"make_greenhouse_row: no {path}; plants use the built-in generated outlines "
-                           "(run greenhouse-edge/tools/make_leaflet_textures.py --generate 12)")
-        config.set_editor_property("leaflet_outlines", [])
+def check_leaflet_outlines(config):
+    outlines = config.get_editor_property("leaflet_outlines")
+    if not outlines:
+        unreal.log_warning("make_greenhouse_row: DA_PlantConfig has no leaflet outlines; plants use the built-in generated "
+                           "outlines and plain green leaflets (run make_plant_assets.py first)")
     else:
-        with open(path, encoding="utf-8") as f:
-            leaflets = json.load(f)["leaflets"]
-        outlines = []
-        for entry in sorted(leaflets, key=lambda e: e["index"]):
-            outline = unreal.LeafletOutline()
-            outline.set_editor_property("outline", [unreal.Vector2D(u, v) for u, v in entry["outline"]])
-            outline.set_editor_property("tip_uv", unreal.Vector2D(*entry["tip_uv"]))
-            outline.set_editor_property("base_uv", unreal.Vector2D(*entry["base_uv"]))
-            outline.set_editor_property("margin", entry["margin"])
-            outline.set_editor_property("width_to_length", entry["width_to_length"])
-            outlines.append(outline)
-        config.set_editor_property("leaflet_outlines", outlines)
-        log(f"{len(outlines)} leaflet outlines from {path}")
-    assets.save_loaded_asset(config, only_if_is_dirty=False)
+        log(f"{len(outlines)} leaflet outlines in DA_PlantConfig")
 
 
 def spawn(cls, location, rotation=unreal.Rotator(0, 0, 0), label=None):
@@ -178,7 +161,7 @@ def check_plants(plants):
 
 def main():
     config = plant_config()
-    load_leaflet_outlines(config)
+    check_leaflet_outlines(config)
     world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
     if world is None:
         fail("could not create a blank map")

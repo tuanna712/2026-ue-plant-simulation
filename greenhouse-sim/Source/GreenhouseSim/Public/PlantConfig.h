@@ -28,6 +28,10 @@ struct GREENHOUSESIM_API FLeafletOutline
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Leaflet")
 	double WidthToLength = 0.55;
+
+	/** Material with this outline's textures (MI_Leaf_##, from make_plant_assets.py). Empty = UPlantConfig::LeafletMaterial. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Leaflet")
+	TSoftObjectPtr<UMaterialInterface> Material;
 };
 
 /**
@@ -148,7 +152,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant")
 	int32 RandomSeed = 0;
 
-	/** Leaflet outlines (make_greenhouse_row.py copies them from leaflets.json). Empty = built-in generated outlines. */
+	/** Leaflet outlines and their materials (make_plant_assets.py copies them from leaflets.json). Empty = built-in generated outlines. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Leaflet")
 	TArray<FLeafletOutline> LeafletOutlines;
 

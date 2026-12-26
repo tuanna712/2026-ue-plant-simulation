@@ -129,6 +129,90 @@ bool FTomatoPlantStructureTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** B1b.7: each leaflet uses its outline's material on both sections, the sections carry their side in vertex colour
+ * (white front, black back) and tangents for the normal map, and the shade data makes the head's leaflets young. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTomatoPlantMaterialsTest, "GreenhouseSim.Plants.Materials", TestFlags)
+bool FTomatoPlantMaterialsTest::RunTest(const FString& Parameters)
+{
+	UPlantConfig* Config = NewObject<UPlantConfig>();
+	const TCHAR* Paths[] = {TEXT("/Engine/EngineMaterials/DefaultMaterial.DefaultMaterial"), TEXT("/Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial")};
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const FLeafletShape Shape = FLeafletShape::Generated(I);
+		FLeafletOutline& Outline = Config->LeafletOutlines.AddDefaulted_GetRef();
+		Outline.Outline = Shape.Outline;
+		Outline.TipUv = Shape.TipUv;
+		Outline.BaseUv = Shape.BaseUv;
+		Outline.Margin = Shape.Margin;
+		Outline.WidthToLength = Shape.WidthToLength;
+		Outline.Material = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(Paths[I]));
+	}
+	FTestWorld TestWorld;
+	ATomatoPlant* Plant = TestWorld.World->SpawnActorDeferred<ATomatoPlant>(ATomatoPlant::StaticClass(), FTransform::Identity);
+	Plant->Config = Config;
+	Plant->FinishSpawning(FTransform::Identity);
+
+	int32 RightMaterial = 0, Sides = 0, WithTangents = 0;
+	double TopYouth = 0.0, BottomYouth = 1.0, MinBrightness = 1.0, MaxBrightness = -1.0;
+	const int32 N = Plant->Leaflets.Num();
+	for (int32 Index = 0; Index < N; ++Index)
+	{
+		UProceduralMeshComponent* Leaflet = Plant->Leaflets[Index];
+		const FLeafletPlacement& P = Plant->Placements[Index];
+		const UMaterialInterface* Expected = Config->LeafletOutlines[P.OutlineIndex % 2].Material.Get();
+		RightMaterial += Expected && Leaflet->GetMaterial(0) == Expected && Leaflet->GetMaterial(1) == Expected ? 1 : 0;
+		const FProcMeshSection* Front = Leaflet->GetProcMeshSection(0);
+		const FProcMeshSection* Back = Leaflet->GetProcMeshSection(1);
+		Sides += Front && Back && Front->ProcVertexBuffer.Num() > 0 && Front->ProcVertexBuffer[0].Color == FColor::White
+			&& Back->ProcVertexBuffer[0].Color == FColor::Black ? 1 : 0;
+		// Tangents follow +u, which is the leaflet's local +Y; the back has the same tangent with the binormal flipped.
+		if (Front && Back && Front->ProcVertexBuffer.Num() == Back->ProcVertexBuffer.Num())
+		{
+			double Along = 0.0;
+			bool bFlipped = true;
+			for (int32 V = 0; V < Front->ProcVertexBuffer.Num(); ++V)
+			{
+				Along += FVector::DotProduct(Front->ProcVertexBuffer[V].Tangent.TangentX, FVector::YAxisVector);
+				bFlipped &= Back->ProcVertexBuffer[V].Tangent.bFlipTangentY != Front->ProcVertexBuffer[V].Tangent.bFlipTangentY;
+			}
+			WithTangents += Along / Front->ProcVertexBuffer.Num() > 0.9 && bFlipped ? 1 : 0;
+		}
+		const TArray<float>& Data = Leaflet->GetCustomPrimitiveData().Data;
+		if (Data.Num() > ATomatoPlant::LeafletYouthData)
+		{
+			const double Youth = Data[ATomatoPlant::LeafletYouthData];
+			if (P.LeafIndex == Config->LeafCount - 1) { TopYouth = FMath::Max(TopYouth, Youth); }
+			if (P.LeafIndex == 0) { BottomYouth = FMath::Min(BottomYouth, Youth); }
+			MinBrightness = FMath::Min(MinBrightness, double(Data[ATomatoPlant::LeafletBrightnessData]));
+			MaxBrightness = FMath::Max(MaxBrightness, double(Data[ATomatoPlant::LeafletBrightnessData]));
+		}
+	}
+	Note(*this, FString::Printf(TEXT("%d leaflets: youth top %.2f bottom %.2f, brightness %.2f..%.2f"), N, TopYouth, BottomYouth, MinBrightness, MaxBrightness));
+	TestEqual(TEXT("each leaflet uses its outline's material on both sections"), RightMaterial, N);
+	TestEqual(TEXT("front section white, back black"), Sides, N);
+	TestEqual(TEXT("tangents along the leaflet, back flipped"), WithTangents, N);
+	TestTrue(TEXT("leaflets at the head are young"), TopYouth > 0.9);
+	TestEqual(TEXT("leaflets at the bottom are not"), BottomYouth, 0.0);
+	TestTrue(TEXT("brightness varies a little"), MinBrightness < -0.02 && MaxBrightness > 0.02 && MinBrightness > -0.25 && MaxBrightness < 0.1);
+
+	// The project's plant config (make_plant_assets.py) wires the generated leaflets and the plant materials.
+	const UPlantConfig* Project = LoadObject<UPlantConfig>(nullptr, TEXT("/Game/GreenhouseSim/Core/DA_PlantConfig.DA_PlantConfig"));
+	if (TestNotNull(TEXT("DA_PlantConfig"), Project))
+	{
+		TestTrue(TEXT("leaflet outlines"), Project->LeafletOutlines.Num() >= 8);
+		int32 Loaded = 0;
+		for (const FLeafletOutline& Outline : Project->LeafletOutlines)
+		{
+			Loaded += Outline.Material.LoadSynchronous() != nullptr ? 1 : 0;
+		}
+		TestEqual(TEXT("every outline has its material"), Loaded, Project->LeafletOutlines.Num());
+		TestNotNull(TEXT("M_Leaf"), Project->LeafletMaterial.LoadSynchronous());
+		TestNotNull(TEXT("M_Stem"), Project->StemMaterial.LoadSynchronous());
+		TestNotNull(TEXT("M_Fruit"), Project->FruitMaterial.LoadSynchronous());
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeafRegistryTest, "GreenhouseSim.Plants.LeafRegistry", TestFlags)
 bool FLeafRegistryTest::RunTest(const FString& Parameters)
 {

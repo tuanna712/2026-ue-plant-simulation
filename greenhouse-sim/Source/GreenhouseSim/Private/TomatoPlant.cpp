@@ -2,6 +2,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "KismetProceduralMeshLibrary.h"
 #include "LeafRegistryLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -309,6 +310,18 @@ void ATomatoPlant::RebuildPlant()
 	bool bCapped = false;
 	const int32 MaxLeaflets = UPlantIdentityComponent::MaxLeafletsPerPlant;
 
+	// Material per outline (its textures), loaded once; the plant-wide leaflet material where an outline has none.
+	TArray<UMaterialInterface*> OutlineMaterials;
+	for (const FLeafletOutline& Outline : Cfg.LeafletOutlines)
+	{
+		UMaterialInterface* Material = Outline.Material.LoadSynchronous();
+		OutlineMaterials.Add(Material ? Material : LeafMaterial);
+	}
+	auto OutlineMaterial = [&](int32 OutlineIndex)
+	{
+		return OutlineMaterials.IsEmpty() ? LeafMaterial : OutlineMaterials[((OutlineIndex % OutlineMaterials.Num()) + OutlineMaterials.Num()) % OutlineMaterials.Num()];
+	};
+
 	auto AddLeaflet = [&](const FLeafletPlacement& Placement, const FVector& Base, const FQuat& Rotation)
 	{
 		if (Placements.Num() >= MaxLeaflets)
@@ -323,6 +336,7 @@ void ATomatoPlant::RebuildPlant()
 		MeshCache.Add(Mesh);
 
 		// Back face: same vertices and UVs, flipped normals and winding, so the leaflet is visible from below.
+		// Vertex colour marks the side for M_Leaf (white front, black back), which picks the front or back texture.
 		TArray<FVector> BackNormals;
 		BackNormals.Reserve(Mesh->Normals.Num());
 		for (const FVector& N : Mesh->Normals)
@@ -335,16 +349,40 @@ void ATomatoPlant::RebuildPlant()
 		{
 			BackTriangles.Append({Mesh->Triangles[T], Mesh->Triangles[T + 2], Mesh->Triangles[T + 1]});
 		}
+		// Tangents along +u for the normal map; the back keeps the same u and v directions on the leaflet, so its
+		// binormal (normal x tangent) flips with the normal and is turned back.
+		TArray<FVector> UnusedNormals;
+		TArray<FProcMeshTangent> FrontTangents;
+		UKismetProceduralMeshLibrary::CalculateTangentsForMesh(Mesh->Vertices, Mesh->Triangles, Mesh->UVs, UnusedNormals, FrontTangents);
+		TArray<FProcMeshTangent> BackTangents = FrontTangents;
+		for (FProcMeshTangent& Tangent : BackTangents)
+		{
+			Tangent.bFlipTangentY = !Tangent.bFlipTangentY;
+		}
+		TArray<FColor> FrontColors, BackColors;
+		FrontColors.Init(FColor::White, Mesh->Vertices.Num());
+		BackColors.Init(FColor::Black, Mesh->Vertices.Num());
 
 		const FString Name = FString::Printf(TEXT("Plant%02d_Leaflet%03d"), PlantId, Index);
 		UProceduralMeshComponent* Leaflet = NewObject<UProceduralMeshComponent>(this, *Name);
 		Leaflet->CreationMethod = EComponentCreationMethod::UserConstructionScript;
 		Leaflet->SetupAttachment(Root);
 		Leaflet->bUseComplexAsSimpleCollision = true;
-		Leaflet->CreateMeshSection(0, Mesh->Vertices, Mesh->Triangles, Mesh->Normals, Mesh->UVs, {}, {}, true);
-		Leaflet->CreateMeshSection(1, Mesh->Vertices, BackTriangles, BackNormals, Mesh->UVs, {}, {}, true);
-		Leaflet->SetMaterial(0, LeafMaterial);
-		Leaflet->SetMaterial(1, LeafMaterial);
+		Leaflet->CreateMeshSection(0, Mesh->Vertices, Mesh->Triangles, Mesh->Normals, Mesh->UVs, FrontColors, FrontTangents, true);
+		Leaflet->CreateMeshSection(1, Mesh->Vertices, BackTriangles, BackNormals, Mesh->UVs, BackColors, BackTangents, true);
+		UMaterialInterface* Material = OutlineMaterial(Placement.OutlineIndex);
+		Leaflet->SetMaterial(0, Material);
+		Leaflet->SetMaterial(1, Material);
+		// Per-leaflet colour for M_Leaf (custom primitive data): 0 = brightness offset, 1 = youth (lighter, yellower
+		// green at the head). Drawn from the leaflet's own seed so the layout's random sequence is untouched.
+		{
+			FRandomStream Shade(Placement.Seed ^ 0x2545F491);
+			const double LeafAge = LeafCount > 1 ? double(LeafCount - 1 - Placement.LeafIndex) / (LeafCount - 1) : 1.0;
+			const double Brightness = Shade.FRandRange(-0.08f, 0.08f) - 0.12 * FMath::Max(0.0, LeafAge - 0.7) / 0.3;
+			const double Youth = FMath::Clamp(1.0 - LeafAge * 4.0, 0.0, 1.0);
+			Leaflet->SetCustomPrimitiveDataFloat(LeafletBrightnessData, float(Brightness));
+			Leaflet->SetCustomPrimitiveDataFloat(LeafletYouthData, float(Youth));
+		}
 		Leaflet->SetCollisionProfileName(TEXT("BlockAll"));
 		Leaflet->SetRelativeLocationAndRotation(Base, Rotation);
 		Leaflet->RegisterComponent();

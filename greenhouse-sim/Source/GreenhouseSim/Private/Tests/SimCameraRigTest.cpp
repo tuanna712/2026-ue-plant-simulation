@@ -522,7 +522,9 @@ bool FSimCameraLevelViewTest::RunTest(const FString& Parameters)
 	Note(*this, FString::Printf(TEXT("leaflet luma: p10 %.0f, median %.0f, p90 %.0f"), Percentile(0.1), Percentile(0.5), Percentile(0.9)));
 	TestTrue(TEXT("exposure: not dark"), Luma > 40.0);
 	// Leaves transmit and scatter light; in a greenhouse even undersides are clearly lit, not black.
-	TestTrue(FString::Printf(TEXT("leaflet undersides lit (p10 luma %.0f > 35)"), Percentile(0.1)), Percentile(0.1) > 35.0);
+	// Unlit undersides (before the B3 lighting fix) gave p10 0 and median 15. Textured leaflets (B1b.7) are a darker,
+	// truer green than the old flat colour: p10 about 33, median about 64.
+	TestTrue(FString::Printf(TEXT("leaflet undersides lit (p10 luma %.0f > 25)"), Percentile(0.1)), Percentile(0.1) > 25.0);
 	TestTrue(FString::Printf(TEXT("lit leaflets not blown out (p90 luma %.0f < 230)"), Percentile(0.9)), Percentile(0.9) < 230.0);
 	TestTrue(TEXT("exposure: under 5% saturated"), Saturated < N / 20);
 	TestTrue(TEXT("stencil captured"), Frame.Stencil.Num() == N);
