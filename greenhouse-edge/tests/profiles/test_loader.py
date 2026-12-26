@@ -19,6 +19,7 @@ def test_load_dev_mac():
     assert p.lesion_schedule.is_absolute()
     assert p.lesion_schedule == EDGE_ROOT / "config" / "lesion_schedule.json"
     assert p.data.detector_onnx == EDGE_ROOT / "models" / "dfine_n_640.onnx"
+    assert p.data.leaflets_dir == EDGE_ROOT / "data" / "leaflets"
     assert p.logs_dir == EDGE_ROOT / "runs" / "dev_mac"
 
 

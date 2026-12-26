@@ -30,6 +30,7 @@ season:
 data:                    # git-ignored, relative to greenhouse-edge/
   plantseg_dir: data/plantseg
   lesion_stamps_dir: data/lesion_stamps
+  leaflets_dir: data/leaflets           # generated leaflet textures + leaflets.json (tools/make_leaflet_textures.py)
   detector_onnx: models/dfine_n_640.onnx
 scene:
   plants: 5

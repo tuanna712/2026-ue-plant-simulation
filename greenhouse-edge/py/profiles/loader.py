@@ -44,6 +44,7 @@ class SeasonSettings:
 class DataSettings:
     plantseg_dir: Path
     lesion_stamps_dir: Path
+    leaflets_dir: Path
     detector_onnx: Path
 
 
@@ -111,6 +112,7 @@ def load_profile(name: str, root: Path = EDGE_ROOT) -> Profile:
         data=DataSettings(
             plantseg_dir=p(_value(data, "plantseg_dir", "data")),
             lesion_stamps_dir=p(_value(data, "lesion_stamps_dir", "data")),
+            leaflets_dir=p(_value(data, "leaflets_dir", "data")),
             detector_onnx=p(_value(data, "detector_onnx", "data")),
         ),
         lesion_schedule=p(_value(top, "lesion_schedule", "")),
