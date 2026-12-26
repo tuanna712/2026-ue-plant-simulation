@@ -25,6 +25,11 @@ BASE = DiseaseSettings(
 )
 
 
+# An elliptic leaflet filling most of the UV square: 30 mm per u across, 60 mm per v along (not square on purpose).
+ELLIPSE = [[0.5 + 0.48 * math.sin(2 * math.pi * k / 48), 0.5 + 0.48 * math.cos(2 * math.pi * k / 48)] for k in range(48)]
+MM_PER_U, MM_PER_V = 30.0, 60.0
+
+
 def registry(tmp_path, n_leaves=4, area=1500.0, neighbours=True) -> LeafRegistry:
     leaves = [
         {
@@ -32,13 +37,16 @@ def registry(tmp_path, n_leaves=4, area=1500.0, neighbours=True) -> LeafRegistry
             "plant_id": 0,
             "name": f"leaf{i}",
             "area_mm2": area,
-            "mm_per_uv": 45.0,
+            "mm_per_u": MM_PER_U,
+            "mm_per_v": MM_PER_V,
+            "mm_per_uv": math.sqrt(MM_PER_U * MM_PER_V),
+            "outline": 0,
             "neighbours": [j + 1 for j in (i - 1, i + 1) if neighbours and 0 <= j < n_leaves],
         }
         for i in range(n_leaves)
     ]
     path = tmp_path / "leaf_ids.json"
-    path.write_text(json.dumps({"leaves": leaves}))
+    path.write_text(json.dumps({"leaves": leaves, "outlines": [ELLIPSE]}))
     return LeafRegistry.load(path)
 
 
@@ -167,7 +175,7 @@ def test_protected_area_blocks_new_infection(tmp_path):
     while model.day <= 5:
         for l in model.lesions.values():
             if l.parent_lesion_id == parent.lesion_id and l.infected_day <= 5:
-                dist_mm = math.dist((l.u, l.v), parent.uv) * 45.0
+                dist_mm = leaves[l.leaf_id].distance_mm((l.u, l.v), parent.uv)
                 assert dist_mm > settings.r_spray_mm
         model.next_day(frozenset())
 
@@ -183,8 +191,11 @@ def test_spread_stays_within_d_or_on_a_neighbour(tmp_path):
     assert children
     for child in children:
         parent = model.lesions[child.parent_lesion_id]
+        assert leaves[child.leaf_id].contains((child.u, child.v)), "spread off the leaflet"
         if child.leaf_id == parent.leaf_id:
-            assert math.dist((child.u, child.v), (parent.u, parent.v)) * 45.0 <= settings.spread_distance_mm + 1e-9
+            # Per-axis scale: one UV unit is 30 mm across but 60 mm along, so a single scale would overshoot along v.
+            dist = leaves[child.leaf_id].distance_mm((child.u, child.v), (parent.u, parent.v))
+            assert dist <= settings.spread_distance_mm + 1e-9
         else:
             assert child.leaf_id in leaves[parent.leaf_id].neighbours
 
@@ -222,8 +233,29 @@ def test_snapshot_written_each_day(tmp_path):
 def test_leaf_ids_above_255_are_allowed():
     from world_model.leaves import Leaf
 
-    reg = LeafRegistry([Leaf(256, 12, "a", 1000.0, 30.0, (65535,)), Leaf(65535, 12, "b", 1000.0, 30.0, (256,))])
+    square = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+    reg = LeafRegistry([Leaf(256, 12, "a", 1000.0, 30.0, 40.0, square, (65535,)), Leaf(65535, 12, "b", 1000.0, 30.0, 40.0, square, (256,))])
     assert [leaf.leaf_id for leaf in reg] == [256, 65535]
     for bad in (0, 65536):
         with pytest.raises(ValueError, match="1..65535"):
-            LeafRegistry([Leaf(bad, 0, "c", 1000.0, 30.0, ())])
+            LeafRegistry([Leaf(bad, 0, "c", 1000.0, 30.0, 40.0, square, ())])
+
+
+def test_seeds_and_spread_stay_on_the_leaflet_outline():
+    """Real registry (generated leaflet outlines): seeds sit inside the outline away from the edge, and spread lands
+    only on leaf tissue, never in the transparent corners of the UV square."""
+    leaves = LeafRegistry.load(EDGE_ROOT / "config" / "leaf_ids.json")
+    settings = replace(BASE, seeds=SeedSpec(per_plant=40, day=0), infection_prob_per_day=1.0, latent_days=1, neighbour_spread_share=0.3)
+    model = WorldModel(settings, leaves, seed=7)
+    seeds = model.first_day().lesions
+    for lesion in seeds:
+        leaf = leaves[lesion.leaf_id]
+        assert leaf.contains(lesion.uv)
+        assert leaf.edge_distance_mm(lesion.uv) >= 5.0 / 16  # 5 mm, halved at most 4 times on the smallest leaflets
+    assert sum(leaves[l.leaf_id].edge_distance_mm(l.uv) >= 5.0 for l in seeds) >= 0.8 * len(seeds)
+    for _ in range(4):
+        model.next_day(frozenset())
+    children = [l for l in model.lesions.values() if l.parent_lesion_id is not None]
+    assert len(children) > len(seeds)
+    for child in children:
+        assert leaves[child.leaf_id].contains((child.u, child.v))

@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B1b.6 (edge side: outline-aware lesions), then the rest of B1b, then B6. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** B1b.7 (leaf, stem and fruit materials), then the rest of B1b, then B6. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -49,6 +49,7 @@
 | 2026-12-24 | B3 lighting | Dark leaflet undersides fixed: `FloorBounce` light (2 lux, no shadows) and Two Sided Foliage `M_Leaf`; `LevelView` checks leaflet brightness and repeatability. Runtime `r.DynamicGlobalIlluminationMethod` switch hangs the game at frame 1 (do not use). |
 | 2026-12-24 | B5.1–B5.3 | Protocol golden files (9, every type) shared by Python and C++; static libzmq 4.3.5 built from source (Homebrew's needs libsodium and macOS 26); own msgpack subset and zmq C API because cppzmq/msgpack-cxx need exceptions; `ProtocolCodec` re-encodes every golden file byte for byte. 25 automation tests (Metal and headless), 170 Python tests pass. |
 | 2026-12-24 | B5.4–B5.7 | Link (`FSimBridgeLink`, receive thread), `USimBridgeSettings` in Project Settings, `FSimLockstep` + `USimLockstepSubsystem` (fixed 30 Hz step from the first day_state, resend on timeout), `ASimDebugHUD` overlay (C++ HUD, not a widget blueprint). Headless end-to-end with `oracle_edge`: 300 frames, ~23 frames/s, recovers from an edge `kill -9`. Surprises: unquoted `//` in an ini value is a comment; ground truth at the B3 camera pose sees no seeded lesion until day 9 (tiny or hidden, confirmed by traces matching depth); `FloorBounce` light needed a lower `ForwardShadingPriority`. Unity-build clashes in tests fixed (`FinishCompiling` shared in `SimTestWorld.h`). 32 automation tests (Metal and headless), 170 Python tests pass. B5.8 left for a teammate. |
+| 2026-12-26 | B1b.6 | Edge reads `mm_per_u`, `mm_per_v` and outlines; lesions are seeded (5 mm from the edge) and spread only on leaf tissue, distances in mm per axis; old registries fail with a re-export hint; 194 Python tests; end to end 200 frames, 0 resends: 33 lesions, all inside their outline, 6 seen and sprayed |
 | 2026-12-26 | B1b.5 | Realistic plant structure: zigzag stem, 16 spiral compound leaves with drooping rachises, lateral, intercalary and terminal leaflets from the generated outlines, fruit trusses, string; leaf id stride 400 (972 leaflets in the level); stencil material switched to a hard depth step (stalks touching leaflets gave fractional ids); 42/42 Unreal tests headless and twice with Metal, 184 Python; end to end 100 + 60 frames with 0 resends, about 14 frames/s at 1280 × 720 (was 27 with the box plant) |
 | 2026-12-26 | B1b.4 | Protocol v3: `uint16` stencil, golden files rewritten; 16-bit leaf ids from two Custom Stencil passes (second only above 255); stencil targets half float → 32-bit float (ids above about 200 did not decode); 41/41 Unreal tests (headless and Metal), 184 Python; end to end 100 + 90 frames, one start-up resend once |
 | 2026-12-26 | B1b.3 | `FLeafletMesh`: row triangulation that keeps the outline exactly, fold/arch/droop/wave/twist bend, `PointAtUv`, `leaflets.json` parser; default edge wave softened (it stretched the surface 8 %); 7 tests; 39/39 Unreal tests (headless and Metal) |
@@ -549,7 +550,23 @@ Plan and reasons: [261224-2109-realistic-tomato-plant-plan.md](261224-2109-reali
     - LesionManager no longer parents a MID on a MID.
   - Left for later: young-leaf colour (B1b.7 materials) and flowers at the head (B1b.8).
   - Tests: new `GreenhouseSim.Plants.Structure` (kinds and counts, reach, young leaflets smaller, centre UV on and corner UV off the leaflet, meshes rebuild from placements, mm per UV). Ids, registry, stencil-byte, camera and lesion tests updated for the 400 stride.
-- [ ] **Step B1b.6:** Edge side: `LeafRegistry` reads `mm_per_u`, `mm_per_v`, `outline`; `world_model` seeds and spreads lesions only inside the outline (no clamp to the unit square); `lesion_schedule.json` regenerated for the new ids. Tests: seeded and spread lesions all inside the outline; spread distance in mm uses the per-axis scale; old-format registry is a clear error.
+- [x] **Step B1b.6:** Edge side: `LeafRegistry` reads `mm_per_u`, `mm_per_v`, `outline`; `world_model` seeds and spreads lesions only inside the outline (no clamp to the unit square); `lesion_schedule.json` regenerated for the new ids. Tests: seeded and spread lesions all inside the outline; spread distance in mm uses the per-axis scale; old-format registry is a clear error.
+  - Built as: `Leaf` now has `mm_per_u`, `mm_per_v` and `outline`, with the outline shared from the registry's `outlines` list. `mm_per_uv` is kept as their geometric mean for the run store's `leaf` table.
+    - New helpers: `contains(uv)` (point in polygon), `distance_mm`, `offset_uv`, `edge_distance_mm`, and `random_point(rng, edge_margin_mm)`. `random_point` halves the margin on leaflets too small for it.
+    - An old-format registry raises a `ValueError` that says to re-export it from Unreal.
+  - `world_model` changes:
+    - Seeds are placed inside the outline, at least 5 mm from the edge (`SEED_EDGE_MARGIN_MM`).
+    - Spread to a neighbour lands on a random point of that leaflet's tissue.
+    - Same-leaf spread takes a distance in mm with the per-axis scale and is drawn again, up to 20 times, until it lands on tissue; otherwise that day's spread is lost. Nothing is clamped to the unit square.
+    - Spray protection distance uses the per-axis scale too.
+  - `lesion_schedule.json` was already moved to the new ids in B1b.5.
+  - Tests: new `tests/world_model/test_leaves.py` (9 tests).
+    - Inside/outside, including the transparent UV corners.
+    - Per-axis distance and offset round trip, edge distance.
+    - Random points with margin, and a tiny leaflet still gets a point.
+    - Old format is a clear error; an unknown outline index is rejected.
+    - The exported registry matches its outlines (area within 2 %, middle of each outline is leaf, corner is not).
+  - `test_model.py` uses an elliptic, non-square leaflet (30 × 60 mm per UV unit). Spread stays within d in mm and on tissue. New test: seeds and 4 days of spread on the real registry all lie inside the outline.
 - [ ] **Step B1b.7:** Materials (`make_plant_assets.py`): `M_Leaf` with the leaflet textures (front/back by `TwoSidedSign`), normal map, translucency colour, roughness about 0.55, per-leaflet colour and age shift via custom primitive data; lesion blend and controlled tint unchanged. `M_Stem` (hairy), `M_Fruit`. `LevelView` brightness limits re-checked and updated if needed.
 - [ ] **Step B1b.8:** Greenhouse surroundings and variation (plan 3.4): background rows of instanced plants (no ids), gutter with stone wool slabs, heating pipes, white ground film, strings, glass roof with daylight; seeded per run: sun angle and cloudiness, leaf colour, age and droop, plant placement; switchable RGB sensor noise and lens softness. Tests: same seed gives the same frame; ground truth and stencil still ignore background plants; `LevelView` limits hold over 5 seeds.
 - [ ] **Step B1b.9:** Checks: all Unreal and Python tests pass (headless and Metal); `LevelFrame` probe lesions found (≥ 70 %); capture under about 100 ms; 300-frame run with the oracle, 0 resends; side-by-side image (sim frame next to a reference photo from the same viewpoint) accepted by the user. Commit.

@@ -21,7 +21,8 @@ from run_store import LeafDayRow, LesionDayRow, LesionRow, RunStore
 from world_model.leaves import LeafRegistry
 from world_model.settings import DiseaseSettings
 
-SEED_UV_MARGIN = 0.15  # seed lesions are placed away from the leaf edge
+SEED_EDGE_MARGIN_MM = 5.0  # seed lesions sit at least this far inside the leaflet outline (less on tiny leaflets)
+SPREAD_TRIES = 20  # a spore that lands off the leaflet is drawn again, up to this many times; then the spread is lost
 
 
 @dataclass
@@ -89,9 +90,9 @@ class WorldModel:
             ids = [leaf.leaf_id for leaf in plant_leaves]
             picks = self._rng.choice(ids, size=s.seeds.per_plant, replace=s.seeds.per_plant > len(ids))
             for leaf_id in picks:
-                u, v = self._rng.uniform(SEED_UV_MARGIN, 1 - SEED_UV_MARGIN, size=2)
+                u, v = self.leaves[int(leaf_id)].random_point(self._rng, SEED_EDGE_MARGIN_MM)
                 new.append(
-                    self._add(int(leaf_id), float(u), float(v), self.day - s.latent_days, None, LesionStage.ACTIVE, s.initial_radius_mm)
+                    self._add(int(leaf_id), u, v, self.day - s.latent_days, None, LesionStage.ACTIVE, s.initial_radius_mm)
                 )
         self._snapshot(new)
         return self.day_state()
@@ -180,22 +181,23 @@ class WorldModel:
 
     def _spread_target(self, parent: Lesion) -> tuple[int, float, float] | None:
         s = self.settings
-        neighbours = self.leaves[parent.leaf_id].neighbours
-        if neighbours and self._rng.random() < s.neighbour_spread_share:
-            leaf_id = int(self._rng.choice(neighbours))
-            u, v = self._rng.uniform(0.0, 1.0, size=2)
-            return leaf_id, float(u), float(v)
-        mm_per_uv = self.leaves[parent.leaf_id].mm_per_uv
-        angle = self._rng.uniform(0.0, 2 * math.pi)
-        dist_uv = self._rng.uniform(0.0, s.spread_distance_mm) / mm_per_uv
-        u = min(max(parent.u + dist_uv * math.cos(angle), 0.0), 1.0)
-        v = min(max(parent.v + dist_uv * math.sin(angle), 0.0), 1.0)
-        return parent.leaf_id, u, v
+        leaf = self.leaves[parent.leaf_id]
+        if leaf.neighbours and self._rng.random() < s.neighbour_spread_share:
+            leaf_id = int(self._rng.choice(leaf.neighbours))
+            u, v = self.leaves[leaf_id].random_point(self._rng)
+            return leaf_id, u, v
+        # Same leaflet: a random direction and distance (in mm on the leaflet), only onto leaf tissue.
+        for _ in range(SPREAD_TRIES):
+            angle = self._rng.uniform(0.0, 2 * math.pi)
+            uv = leaf.offset_uv((parent.u, parent.v), self._rng.uniform(0.0, s.spread_distance_mm), angle)
+            if leaf.contains(uv):
+                return parent.leaf_id, uv[0], uv[1]
+        return None
 
     def _protected(self, leaf_id: int, u: float, v: float) -> bool:
-        mm_per_uv = self.leaves[leaf_id].mm_per_uv
+        leaf = self.leaves[leaf_id]
         return any(
-            p.leaf_id == leaf_id and math.dist((p.u, p.v), (u, v)) * mm_per_uv <= self.settings.r_spray_mm
+            p.leaf_id == leaf_id and leaf.distance_mm((p.u, p.v), (u, v)) <= self.settings.r_spray_mm
             for p in self._protections
         )
 
