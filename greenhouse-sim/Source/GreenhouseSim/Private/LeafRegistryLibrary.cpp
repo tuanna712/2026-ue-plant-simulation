@@ -70,7 +70,7 @@ FString ULeafRegistryLibrary::ToJson(const TArray<FLeafRecord>& Records)
 {
 	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
 	Root->SetStringField(TEXT("description"),
-		TEXT("Leaf registry exported from Unreal (ATomatoPlant). leaf_id = Custom Stencil value (1..255); area_mm2 = one side of the leaflet; ")
+		TEXT("Leaf registry exported from Unreal (ATomatoPlant). leaf_id = value in the stencil image (1..65535); area_mm2 = one side of the leaflet; ")
 		TEXT("mm_per_uv = millimeters per UV unit (sqrt of area, UV 0..1 per leaflet); neighbours = leaves of the same plant within the neighbour distance."));
 	TArray<TSharedPtr<FJsonValue>> Leaves;
 	for (const FLeafRecord& Record : Records)

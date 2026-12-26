@@ -141,6 +141,19 @@ bool FSimBridgeGoldenValuesTest::RunTest(const FString&)
 		TestEqual(TEXT("depth size"), F.Depth.Num(), F.DepthIntrinsics.Width * F.DepthIntrinsics.Height);
 		TestEqual(TEXT("depth blob little-endian"), int32(Parts[3][0]) | int32(Parts[3][1]) << 8, int32(F.Depth[0]));
 	}
+	Parts.Reset();
+	if (LoadGolden(*this, TEXT("ground_truth"), Parts) && TestTrue(TEXT("ground_truth decodes"), FProtocolCodec::Decode(Parts, Msg, Error)))
+	{
+		const FGroundTruthMsg& G = Msg.Get<FGroundTruthMsg>();
+		TestTrue(TEXT("stencil shape"), G.bHasStencil && G.StencilHeight == 4 && G.StencilWidth == 6);
+		TestEqual(TEXT("stencil uint16 values"), G.Stencil.Num(), 24);
+		bool bValues = G.Stencil.Num() == 24;
+		for (int32 I = 0; bValues && I < 24; ++I)
+		{
+			bValues = G.Stencil[I] == uint16(I * 2731 % 65536); // write_protocol_golden.py: _image((4, 6), "uint16", 2731)
+		}
+		TestTrue(TEXT("stencil values above 255 (little-endian)"), bValues);
+	}
 	return true;
 }
 
@@ -188,6 +201,21 @@ bool FSimBridgeRejectTest::RunTest(const FString&)
 	Parts = Frame;
 	Parts[3].Pop();
 	ExpectReject(*this, TEXT("odd depth blob"), Parts, TEXT("depth"));
+
+	FGroundTruthMsg Gt;
+	Gt.FrameId = 3;
+	Gt.bHasStencil = true;
+	Gt.StencilHeight = 2;
+	Gt.StencilWidth = 3;
+	Gt.Stencil = {0, 1, 255, 256, 257, 65535};
+	Parts = FProtocolCodec::Encode(Gt);
+	TestEqual(TEXT("stencil blob is 2 bytes per pixel"), Parts[2].Num(), 12);
+	TestTrue(TEXT("stencil blob little-endian"), Parts[2].Num() == 12 && Parts[2][6] == 0 && Parts[2][7] == 1 && Parts[2][10] == 255 && Parts[2][11] == 255);
+	Parts[2].Pop();
+	ExpectReject(*this, TEXT("odd stencil blob"), Parts, TEXT("stencil"));
+	Parts = FProtocolCodec::Encode(Gt);
+	Parts[2].SetNum(6); // a schema-2 (uint8) stencil
+	ExpectReject(*this, TEXT("uint8 stencil blob"), Parts, TEXT("stencil"));
 
 	FCommandMsg Bad;
 	Bad.CommandId = 1;

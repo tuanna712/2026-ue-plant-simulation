@@ -25,7 +25,7 @@ bool FTomatoPlantLeafIdsTest::RunTest(const FString& Parameters)
 		const FLeafletInfo& Info = Plant->Identity->Leaflets[Index];
 		TestEqual(TEXT("leaf id"), Info.LeafId, 2 * PerPlant + Index + 1);
 		TestTrue(TEXT("custom depth on"), Info.Component->bRenderCustomDepth);
-		TestEqual(TEXT("stencil = leaf id"), Info.Component->CustomDepthStencilValue, Info.LeafId);
+		TestEqual(TEXT("stencil = low byte of the leaf id"), Info.Component->CustomDepthStencilValue, Info.LeafId & 0xFF);
 		TestEqual(TEXT("FindLeafId"), Plant->Identity->FindLeafId(Info.Component), Info.LeafId);
 	}
 	TestEqual(TEXT("stem is not a leaflet"), Plant->Identity->FindLeafId(Plant->Stem), 0);
@@ -109,15 +109,43 @@ bool FLeafRegistryRejectsTest::RunTest(const FString& Parameters)
 	}
 	{
 		FTestWorld TestWorld;
-		AddExpectedError(TEXT("outside 1..255"), EAutomationExpectedErrorFlags::Contains, 0);
-		ATomatoPlant* Plant = TestWorld.SpawnPlant(13); // ids 261..280
+		AddExpectedError(TEXT("outside 1..65535"), EAutomationExpectedErrorFlags::Contains, 0);
+		ATomatoPlant* Plant = TestWorld.SpawnPlant(3277); // ids 65541..65560
 		TestEqual(TEXT("out-of-range id gets stencil 0"), Plant->Leaflets[0]->CustomDepthStencilValue, 0);
-		TestFalse(TEXT("ids above 255 rejected"), ULeafRegistryLibrary::BuildLeafRegistry(TestWorld.World, Records, Error));
+		TestFalse(TEXT("ids above 65535 rejected"), ULeafRegistryLibrary::BuildLeafRegistry(TestWorld.World, Records, Error));
+	}
+	{
+		FTestWorld TestWorld;
+		TestWorld.SpawnPlant(13); // ids 261..280
+		TestTrue(TEXT("ids above 255 accepted"), ULeafRegistryLibrary::BuildLeafRegistry(TestWorld.World, Records, Error));
 	}
 	{
 		FTestWorld TestWorld;
 		TestFalse(TEXT("empty level rejected"), ULeafRegistryLibrary::BuildLeafRegistry(TestWorld.World, Records, Error));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlantStencilBytesTest, "GreenhouseSim.Plants.StencilBytes", TestFlags)
+bool FPlantStencilBytesTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("low byte of 256"), UPlantIdentityComponent::StencilByte(256, 0), 0);
+	TestEqual(TEXT("high byte of 256"), UPlantIdentityComponent::StencilByte(256, 1), 1);
+	TestEqual(TEXT("bytes of 65535"), UPlantIdentityComponent::StencilByte(65535, 0) + UPlantIdentityComponent::StencilByte(65535, 1), 510);
+	TestEqual(TEXT("out of range is 0"), UPlantIdentityComponent::StencilByte(65536, 0) + UPlantIdentityComponent::StencilByte(0, 1), 0);
+
+	FTestWorld TestWorld;
+	ATomatoPlant* Low = TestWorld.SpawnPlant(1); // ids 21..40
+	ATomatoPlant* High = TestWorld.SpawnPlant(12, FVector(50, 0, 0)); // ids 241..260, 256 is leaflet 15
+	TestEqual(TEXT("max leaf id in the world"), UPlantIdentityComponent::MaxLeafIdInWorld(TestWorld.World), 260);
+	TestEqual(TEXT("switching returns the max id"), UPlantIdentityComponent::SetStencilByteInWorld(TestWorld.World, 1), 260);
+	TestEqual(TEXT("high byte: id 40"), Low->Leaflets[19]->CustomDepthStencilValue, 0);
+	TestEqual(TEXT("high byte: id 256"), High->Leaflets[15]->CustomDepthStencilValue, 1);
+	TestEqual(TEXT("high byte: id 255"), High->Leaflets[14]->CustomDepthStencilValue, 0);
+	UPlantIdentityComponent::SetStencilByteInWorld(TestWorld.World, 0);
+	TestEqual(TEXT("back to low byte: id 40"), Low->Leaflets[19]->CustomDepthStencilValue, 40);
+	TestEqual(TEXT("back to low byte: id 256"), High->Leaflets[15]->CustomDepthStencilValue, 0);
+	TestEqual(TEXT("back to low byte: id 257"), High->Leaflets[16]->CustomDepthStencilValue, 1);
 	return true;
 }
 

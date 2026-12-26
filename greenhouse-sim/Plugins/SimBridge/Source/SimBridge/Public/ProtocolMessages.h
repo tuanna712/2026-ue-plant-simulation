@@ -11,7 +11,7 @@
 
 namespace SimBridgeProtocol
 {
-	constexpr int32 SchemaVersion = 2;
+	constexpr int32 SchemaVersion = 3; // 3: stencil uint16
 	constexpr int32 NumParts = 4;
 }
 
@@ -164,11 +164,11 @@ struct SIMBRIDGE_API FGroundTruthMsg
 
 	int64 FrameId = 0;
 	TArray<FLesionGT> Lesions;
-	/** Optional leaf stencil (uint8, StencilHeight x StencilWidth); stencil_shape is nil when bHasStencil is false. */
+	/** Optional leaf-id image (uint16 leaf ids, 0 = not a leaflet, StencilHeight x StencilWidth); stencil_shape is nil when bHasStencil is false. */
 	bool bHasStencil = false;
 	int32 StencilHeight = 0;
 	int32 StencilWidth = 0;
-	TArray<uint8> Stencil;
+	TArray<uint16> Stencil;
 };
 
 /** CommandResultMsg ("command_result"). */

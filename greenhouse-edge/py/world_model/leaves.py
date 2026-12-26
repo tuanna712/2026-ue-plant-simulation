@@ -12,7 +12,7 @@ from run_store import LeafRow
 
 @dataclass(frozen=True)
 class Leaf:
-    leaf_id: int  # Custom Stencil value, 1..255
+    leaf_id: int  # value in the stencil image, 1..65535
     plant_id: int
     name: str
     area_mm2: float
@@ -26,8 +26,8 @@ class LeafRegistry:
         if len(self._leaves) != len(leaves):
             raise ValueError("leaf registry has duplicate leaf_id values")
         for leaf in leaves:
-            if not 1 <= leaf.leaf_id <= 255:
-                raise ValueError(f"leaf_id {leaf.leaf_id} outside the stencil range 1..255")
+            if not 1 <= leaf.leaf_id <= 65535:
+                raise ValueError(f"leaf_id {leaf.leaf_id} outside the stencil range 1..65535")
             unknown = [n for n in leaf.neighbours if n not in self._leaves]
             if unknown:
                 raise ValueError(f"leaf {leaf.leaf_id} has unknown neighbours {unknown}")

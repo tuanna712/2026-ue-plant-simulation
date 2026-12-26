@@ -318,11 +318,15 @@ namespace
 		}
 		M.StencilHeight = int32(Dims->Array[0].Int);
 		M.StencilWidth = int32(Dims->Array[1].Int);
-		if (!CheckBlob(F, P[2], int64(M.StencilHeight) * M.StencilWidth, TEXT("stencil")))
+		if (!CheckBlob(F, P[2], int64(M.StencilHeight) * M.StencilWidth * 2, TEXT("stencil")))
 		{
 			return false;
 		}
-		M.Stencil = P[2];
+		M.Stencil.SetNumUninitialized(M.StencilHeight * M.StencilWidth);
+		for (int32 I = 0; I < M.Stencil.Num(); ++I)
+		{
+			M.Stencil[I] = uint16(P[2][2 * I] | (P[2][2 * I + 1] << 8)); // little-endian
+		}
 		return true;
 	}
 
@@ -434,7 +438,14 @@ FProtocolCodec::FParts FProtocolCodec::Encode(const FGroundTruthMsg& M)
 		W.ArrayHeader(2);
 		W.Int(M.StencilHeight);
 		W.Int(M.StencilWidth);
-		return Parts(TEXT("ground_truth"), MoveTemp(H), TArray<uint8>(M.Stencil));
+		TArray<uint8> Stencil;
+		Stencil.SetNumUninitialized(M.Stencil.Num() * 2);
+		for (int32 I = 0; I < M.Stencil.Num(); ++I)
+		{
+			Stencil[2 * I] = uint8(M.Stencil[I] & 0xFF);
+			Stencil[2 * I + 1] = uint8(M.Stencil[I] >> 8);
+		}
+		return Parts(TEXT("ground_truth"), MoveTemp(H), MoveTemp(Stencil));
 	}
 	W.Nil();
 	return Parts(TEXT("ground_truth"), MoveTemp(H));

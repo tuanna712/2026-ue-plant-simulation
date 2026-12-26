@@ -65,7 +65,7 @@ def test_frame_round_trip():
 
 
 def test_ground_truth_round_trip_with_stencil():
-    stencil = np.arange(48 * 64, dtype=np.uint8).reshape(48, 64)
+    stencil = (np.arange(48 * 64, dtype=np.uint32) * 21 % 65536).astype(np.uint16).reshape(48, 64)  # ids above 255
     lesions = (
         LesionGT(1, 0, 12, Box(10.0, 5.0, 14.5, 9.0), 18),
         LesionGT(2, 0, 13, Box(30.0, 20.0, 31.0, 21.0), 1),
@@ -74,6 +74,17 @@ def test_ground_truth_round_trip_with_stencil():
     assert isinstance(out, GroundTruthMsg)
     assert out.frame_id == 7 and out.lesions == lesions
     assert np.array_equal(out.stencil, stencil)
+
+
+def test_stencil_is_uint16_little_endian():
+    stencil = np.array([[0, 1, 255], [256, 257, 65535]], dtype=np.uint16)
+    _, _, blob, _ = encode(GroundTruthMsg(9, (), stencil))
+    assert blob == bytes([0, 0, 1, 0, 255, 0, 0, 1, 1, 1, 255, 255])
+
+
+def test_uint8_stencil_is_rejected():
+    with pytest.raises(ValueError, match="stencil"):
+        GroundTruthMsg(9, (), np.zeros((2, 3), np.uint8))
 
 
 def test_ground_truth_round_trip_without_stencil():
@@ -243,5 +254,5 @@ def test_command_result_hits_default_to_empty():
     assert round_trip(CommandResultMsg(1, ok=True)).hit_lesion_ids == ()
 
 
-def test_schema_version_is_2():
-    assert SCHEMA_VERSION == 2
+def test_schema_version_is_3():
+    assert SCHEMA_VERSION == 3  # v3: stencil uint16 (leaf ids above 255)

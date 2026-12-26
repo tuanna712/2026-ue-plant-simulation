@@ -20,8 +20,9 @@ struct GREENHOUSESIM_API FSimCapture
 	TArray<uint8> Rgb;
 	/** Height * Width z-depth in mm, row-major, 0 = no depth. */
 	TArray<uint16> DepthMm;
-	/** Height * Width Custom Stencil (leaf id, 0 = not a leaflet), row-major, aligned to RGB; empty when not captured. */
-	TArray<uint8> Stencil;
+	/** Height * Width leaf ids (0 = not a leaflet), row-major, aligned to RGB; empty when not captured. Built from one
+	 * Custom Stencil pass per id byte: the high-byte pass runs only when some leaf id in the world is above 255. */
+	TArray<uint16> Stencil;
 	/** Pose of the (shared) optical frame in the ROS world: meters, z forward, x right, y down. */
 	FTransform OpticalPose;
 	/** The same camera in Unreal (cm, looking along X), for ground truth. */
@@ -90,8 +91,11 @@ public:
 	/** Renders RGB, depth (and stencil) now and reads them back (blocks the game thread until the GPU is done). */
 	FSimCapture CaptureFrame(int32 FrameId);
 
-	/** Stencil capture (k / 255 in R, G, B) -> leaf ids; false (and OutIds empty) if any pixel is not such a value. */
+	/** Stencil capture (k / 255 in R, G, B) -> stencil bytes; false (and OutIds empty) if any pixel is not such a value. */
 	static bool StencilToIds(const TArray<FLinearColor>& Values, TArray<uint8>& OutIds);
+
+	/** Leaf ids from the low-byte pass and (if not null) the high-byte pass; false if the sizes differ. */
+	static bool CombineStencilBytes(const TArray<uint8>& Low, const TArray<uint8>* High, TArray<uint16>& OutIds);
 
 	/** Scene depth (cm, R channel) -> uint16 mm; 0 where it is not positive or beyond MaxDepthMm. */
 	static void DepthCmToMm(const TArray<FLinearColor>& DepthCm, double MaxDepthMm, TArray<uint16>& OutDepthMm);
@@ -109,6 +113,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextureRenderTarget2D> StencilTarget;
+
+	/** Target of the high-byte stencil pass (leaf ids above 255). */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> StencilHighTarget;
 
 	/** The stencil material has been drawn once and its shaders compiled. */
 	bool bStencilMaterialReady = false;

@@ -1,4 +1,4 @@
-# Sim ↔ edge protocol, schema version 2
+# Sim ↔ edge protocol, schema version 3
 
 The contract between the Unreal `SimBridge` plugin and the edge app. The reference implementation is `py/protocol/`; SimBridge mirrors it in C++ with the same message names (`FFrameMsg` ↔ `FrameMsg`). Any change to a field name, type or meaning bumps `SCHEMA_VERSION` in `py/protocol/codec.py` and is made on both sides in the same change.
 
@@ -22,7 +22,7 @@ Every message is a 4-part ZeroMQ multipart message:
 | 2 | Blob 0: raw bytes, empty if unused |
 | 3 | Blob 1: raw bytes, empty if unused |
 
-- Images are row-major, no padding, top row first. RGB is `uint8`, 3 channels in R, G, B order. Depth is `uint16` little-endian, millimeters, 0 = no depth. Stencil is `uint8`.
+- Images are row-major, no padding, top row first. RGB is `uint8`, 3 channels in R, G, B order. Depth is `uint16` little-endian, millimeters, 0 = no depth. Stencil is `uint16` little-endian: the leaf id, 0 = not a leaflet.
 - Integers are msgpack ints, real numbers msgpack floats (float64), optional fields are `nil`.
 - The receiver rejects a message with a different `schema_version`, an unknown type, a part count other than 4, a missing field or a blob of the wrong size.
 
@@ -34,7 +34,7 @@ Every message is a 4-part ZeroMQ multipart message:
 - **Depth is aligned to RGB** (like realsense `aligned_depth_to_color`): `depth_pose == rgb_pose` and both cameras have the same field of view; only the resolution may differ. RGB pixel `(u, v)` maps to depth pixel `(u · depth.width / rgb.width, v · depth.height / rgb.height)`.
 - Intrinsics: `{"width", "height", "fx", "fy", "cx", "cy"}`, pinhole, no distortion.
 - Box: `[x_min, y_min, x_max, y_max]` in pixels of the RGB image, origin at the top-left corner of the top-left pixel.
-- IDs (`frame_id`, `lesion_id`, `plant_id`, `leaf_id`, `command_id`) are non-negative ints. `leaf_id` equals the Custom Stencil value of the leaflet.
+- IDs (`frame_id`, `lesion_id`, `plant_id`, `leaf_id`, `command_id`) are non-negative ints. `leaf_id` (1..65535) equals the leaflet's value in the stencil image. Unreal builds that image from two Custom Stencil passes (low byte, high byte), since Custom Stencil is 8 bit.
 
 ## Messages
 
@@ -83,5 +83,6 @@ The ack comes last so that the edge has all spray hits of the day before it comp
 
 ## Version history
 
+- **3**: `ground_truth` stencil is `uint16` (was `uint8`), so leaf ids go up to 65535 (a realistic tomato plant has 120–200 leaflets).
 - **2**: `command_result.hit_lesion_ids`; lesion stages `latent` / `active` / `controlled` (was `latent` / `visible`).
 - **1**: first version.

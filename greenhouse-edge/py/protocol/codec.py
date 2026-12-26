@@ -14,7 +14,7 @@ import msgpack
 
 from protocol.messages import MESSAGE_TYPES, Message, ProtocolError
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 NUM_PARTS = 4
 
 

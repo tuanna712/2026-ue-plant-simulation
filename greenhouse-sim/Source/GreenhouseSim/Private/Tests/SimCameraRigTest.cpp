@@ -91,6 +91,14 @@ bool FStencilToIdsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("scene color (unequal channels) is rejected"), ASimCameraRig::StencilToIds({Grey(0.f), FLinearColor(0.18f, 0.14f, 0.09f)}, Ids));
 	TestTrue(TEXT("rejected gives no ids"), Ids.Num() == 0);
 	TestFalse(TEXT("a value between ids is rejected"), ASimCameraRig::StencilToIds({Grey(20.5f / 255.f)}, Ids));
+
+	TArray<uint16> Combined;
+	const TArray<uint8> LowBytes = {0, 1, 0, 255, 1}, HighBytes = {0, 0, 1, 255, 1};
+	TestTrue(TEXT("two passes combine"), ASimCameraRig::CombineStencilBytes(LowBytes, &HighBytes, Combined));
+	TestTrue(TEXT("combined ids"), Combined == TArray<uint16>({0, 1, 256, 65535, 257}));
+	TestTrue(TEXT("one pass is the low byte"), ASimCameraRig::CombineStencilBytes(LowBytes, nullptr, Combined) && Combined == TArray<uint16>({0, 1, 0, 255, 1}));
+	const TArray<uint8> Short = {0};
+	TestFalse(TEXT("size mismatch rejected"), ASimCameraRig::CombineStencilBytes(LowBytes, &Short, Combined));
 	return true;
 }
 
@@ -324,7 +332,7 @@ bool FSimCameraStencilTest::RunTest(const FString& Parameters)
 		Note(*this, FString::Printf(TEXT("mismatches, %s: %d"), *Pair.Key, Pair.Value));
 	}
 	TMap<int32, int32> Histogram;
-	for (uint8 Id : Frame.Stencil)
+	for (uint16 Id : Frame.Stencil)
 	{
 		Histogram.FindOrAdd(Id)++;
 	}
@@ -349,7 +357,7 @@ bool FSimCameraStencilTest::RunTest(const FString& Parameters)
 
 	// A colored view for a look: each leaf id gets a hue.
 	TArray<FColor> View;
-	for (uint8 Id : Frame.Stencil)
+	for (uint16 Id : Frame.Stencil)
 	{
 		View.Add(Id == 0 ? FColor::Black : FLinearColor::MakeFromHSV8(uint8(Id * 47), 200, 255).ToFColor(true));
 	}
@@ -359,6 +367,85 @@ bool FSimCameraStencilTest::RunTest(const FString& Parameters)
 	FImageUtils::PNGCompressImageArray(W, H, TArrayView64<const FColor>(View.GetData(), View.Num()), Png);
 	FFileHelper::SaveArrayToFile(Png, *(Dir / TEXT("stencil.png")));
 	SaveImages(Dir / TEXT("StencilScene"), Frame);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCameraStencilAbove255Test, "GreenhouseSim.Camera.StencilIdsAbove255", TestFlags)
+bool FSimCameraStencilAbove255Test::RunTest(const FString& Parameters)
+{
+	if (!FApp::CanEverRender())
+	{
+		AddInfo(TEXT("skipped: no renderer (-nullrhi)"));
+		return true;
+	}
+	// Same view as StencilMatchesLeafRegistry, with plants whose ids straddle 255 (241..260 and 261..280, 256 has low byte 0).
+	FTestWorld TestWorld;
+	UWorld* World = TestWorld.World;
+	TArray<ATomatoPlant*> Plants = {TestWorld.SpawnPlant(12, FVector(0, 0, 0)), TestWorld.SpawnPlant(13, FVector(0, 50, 0))};
+	FinishCompiling();
+	const FVector CameraPos(-75, 25, 45);
+	ASimCameraRig* Rig = World->SpawnActor<ASimCameraRig>(CameraPos, FRotationMatrix::MakeFromX(FVector(0, 25, 45) - CameraPos).Rotator());
+	Rig->DepthNoise.bEnabled = false;
+	const FSimCapture Frame = Rig->CaptureFrame(1);
+	if (!TestTrue(TEXT("capture with stencil"), Frame.IsValid() && Frame.Stencil.Num() == Frame.RgbK.Width * Frame.RgbK.Height))
+	{
+		return false;
+	}
+	Note(*this, FString::Printf(TEXT("capture with two stencil passes took %.1f ms"), Frame.CaptureMs));
+
+	FCollisionQueryParams Params(TEXT("StencilAbove255"), true);
+	Params.AddIgnoredActor(Rig);
+	const int32 W = Frame.RgbK.Width, H = Frame.RgbK.Height;
+	int32 Samples = 0, Matches = 0, LeafSamples = 0, LeafMatches = 0;
+	TSet<int32> SeenIds;
+	for (int32 V = 2; V < H; V += 4)
+	{
+		for (int32 U = 2; U < W; U += 4)
+		{
+			int32 Expected = 0;
+			FHitResult Hit;
+			if (World->LineTraceSingleByChannel(Hit, CameraPos, CameraPos + PixelRay(Frame, U + 0.5, V + 0.5) * 500.0, ECC_Visibility, Params))
+			{
+				for (const ATomatoPlant* Plant : Plants)
+				{
+					Expected = FMath::Max(Expected, Plant->Identity->FindLeafId(Hit.GetComponent()));
+				}
+			}
+			const int32 Actual = Frame.Stencil[V * W + U];
+			++Samples;
+			Matches += Actual == Expected;
+			if (Expected != 0)
+			{
+				++LeafSamples;
+				LeafMatches += Actual == Expected;
+				if (Actual == Expected)
+				{
+					SeenIds.Add(Actual);
+				}
+			}
+		}
+	}
+	Note(*this, FString::Printf(TEXT("ids above 255: %d/%d samples match (%d/%d on leaflets), %d leaf ids seen"), Matches, Samples, LeafMatches, LeafSamples, SeenIds.Num()));
+	const TArray<int32> Ids = SeenIds.Array();
+	TestTrue(TEXT("many leaflets in view"), SeenIds.Num() >= 15);
+	TestTrue(TEXT("ids below and above 255 seen"), Ids.ContainsByPredicate([](int32 Id) { return Id <= 255; }) && Ids.ContainsByPredicate([](int32 Id) { return Id > 256; }));
+	TestTrue(TEXT("leaflet pixels carry their leaf id (2% edge slack)"), LeafMatches >= 0.98 * LeafSamples);
+	TestTrue(TEXT("all samples agree (1% edge slack)"), Matches >= 0.99 * Samples);
+
+	bool bRestored = true;
+	for (const ATomatoPlant* Plant : Plants)
+	{
+		for (const FLeafletInfo& Info : Plant->Identity->Leaflets)
+		{
+			bRestored &= Info.Component->CustomDepthStencilValue == (Info.LeafId & 0xFF);
+		}
+	}
+	TestTrue(TEXT("leaflets back on their low byte after the capture"), bRestored);
+
+	// Plants with ids up to 255 only need one pass.
+	FTestWorld SmallWorld;
+	SmallWorld.SpawnPlant(0);
+	TestEqual(TEXT("small level: max id 20"), UPlantIdentityComponent::MaxLeafIdInWorld(SmallWorld.World), 20);
 	return true;
 }
 

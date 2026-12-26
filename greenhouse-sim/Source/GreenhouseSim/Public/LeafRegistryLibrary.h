@@ -41,7 +41,7 @@ class GREENHOUSESIM_API ULeafRegistryLibrary : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	/** All leaflets of all ATomatoPlant actors, sorted by LeafId. False (with a reason) on duplicate PlantId/LeafId or an id outside 1..255. */
+	/** All leaflets of all ATomatoPlant actors, sorted by LeafId. False (with a reason) on duplicate PlantId/LeafId or an id outside 1..65535. */
 	static bool BuildLeafRegistry(const UWorld* World, TArray<FLeafRecord>& OutRecords, FString& OutError);
 
 	static FString ToJson(const TArray<FLeafRecord>& Records);

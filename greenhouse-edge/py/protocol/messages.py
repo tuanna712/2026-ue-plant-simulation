@@ -25,7 +25,7 @@ EMPTY_BLOBS: Blobs = (b"", b"")
 
 RGB_DTYPE = np.dtype(np.uint8)
 DEPTH_DTYPE = np.dtype("<u2")  # millimeters, little-endian, 0 = no depth
-STENCIL_DTYPE = np.dtype(np.uint8)
+STENCIL_DTYPE = np.dtype("<u2")  # leaf id, little-endian, 0 = not a leaflet (uint16 since schema 3)
 
 
 class ProtocolError(ValueError):

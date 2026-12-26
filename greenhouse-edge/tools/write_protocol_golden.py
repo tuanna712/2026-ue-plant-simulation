@@ -76,7 +76,7 @@ def samples() -> dict[str, Message]:
             rgb_pose=pose,
             depth_pose=Pose.identity(),
         ),
-        "ground_truth": GroundTruthMsg(frame_id=200, lesions=lesions_gt, stencil=_image((4, 6), "uint8", 11)),
+        "ground_truth": GroundTruthMsg(frame_id=200, lesions=lesions_gt, stencil=_image((4, 6), "uint16", 2731)),
         "ground_truth_no_stencil": GroundTruthMsg(frame_id=201, lesions=()),
         "day_state": DayStateMsg(sim_day=29, lesions=day_lesions),
         "command_result": CommandResultMsg(

@@ -17,8 +17,8 @@ class GREENHOUSESIM_API UPlantConfig : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
-	/** Leaflets per plant. LeafId = PlantId * LeafletsPerPlant + index + 1, so the level must keep ids <= 255. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant", meta = (ClampMin = "1", ClampMax = "255"))
+	/** Leaflets per plant. LeafId = PlantId * LeafletsPerPlant + index + 1, so the level must keep ids <= 65535. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant", meta = (ClampMin = "1", ClampMax = "400"))
 	int32 LeafletsPerPlant = 20;
 
 	/** Leaflets per compound leaf: pairs along the rachis plus one terminal leaflet (5 = 2 pairs + terminal). */

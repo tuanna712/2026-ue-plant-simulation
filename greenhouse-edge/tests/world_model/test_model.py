@@ -216,3 +216,13 @@ def test_snapshot_written_each_day(tmp_path):
     assert store.query("select count(*) from lesion")[0][0] == len(model.lesions)
     assert len(store.day_summary()) == 5
     store.close()
+
+
+def test_leaf_ids_above_255_are_allowed():
+    from world_model.leaves import Leaf
+
+    reg = LeafRegistry([Leaf(256, 12, "a", 1000.0, 30.0, (65535,)), Leaf(65535, 12, "b", 1000.0, 30.0, (256,))])
+    assert [leaf.leaf_id for leaf in reg] == [256, 65535]
+    for bad in (0, 65536):
+        with pytest.raises(ValueError, match="1..65535"):
+            LeafRegistry([Leaf(bad, 0, "c", 1000.0, 30.0, ())])

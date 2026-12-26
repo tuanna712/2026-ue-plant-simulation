@@ -180,7 +180,7 @@ bool FSimLevelFrameTest::RunTest(const FString& Parameters)
 	// One active lesion in the middle of every leaflet the stencil shows: most must come out in the ground truth,
 	// on their own leaf, inside the image.
 	TMap<int32, int32> LeafPixels;
-	for (uint8 Id : Capture.Stencil)
+	for (uint16 Id : Capture.Stencil)
 	{
 		if (Id) { ++LeafPixels.FindOrAdd(Id); }
 	}

@@ -1,5 +1,7 @@
 #include "SimCameraRig.h"
 
+#include "PlantIdentityComponent.h"
+
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/PlatformTime.h"
@@ -104,7 +106,10 @@ void ASimCameraRig::ApplySettings()
 	if (Stencil)
 	{
 		StencilCapture->PostProcessSettings.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, Stencil));
-		StencilTarget = EnsureTarget(this, StencilTarget, RTF_RGBA16f, ImageWidth, ImageHeight); // half float holds k / 255 exactly enough
+		// 32-bit float: half float steps near 1.0 are 1/2048, i.e. 0.125 of an id, so k / 255 for k above about 200 misses
+		// StencilToIds' 0.1 tolerance (id 251 read back as 250.89).
+		StencilTarget = EnsureTarget(this, StencilTarget, RTF_RGBA32f, ImageWidth, ImageHeight);
+		StencilHighTarget = EnsureTarget(this, StencilHighTarget, RTF_RGBA32f, ImageWidth, ImageHeight);
 		StencilCapture->TextureTarget = StencilTarget;
 	}
 	else
@@ -143,6 +148,21 @@ bool ASimCameraRig::StencilToIds(const TArray<FLinearColor>& Values, TArray<uint
 	return true;
 }
 
+bool ASimCameraRig::CombineStencilBytes(const TArray<uint8>& Low, const TArray<uint8>* High, TArray<uint16>& OutIds)
+{
+	if (High && High->Num() != Low.Num())
+	{
+		OutIds.Reset();
+		return false;
+	}
+	OutIds.SetNumUninitialized(Low.Num());
+	for (int32 I = 0; I < Low.Num(); ++I)
+	{
+		OutIds[I] = uint16(Low[I] | (High ? (*High)[I] << 8 : 0));
+	}
+	return true;
+}
+
 FSimCapture ASimCameraRig::CaptureFrame(int32 FrameId)
 {
 	FSimCapture Out;
@@ -168,23 +188,48 @@ FSimCapture ASimCameraRig::CaptureFrame(int32 FrameId)
 		}
 		bStencilMaterialReady = true;
 	}
+	// Custom Stencil is 8 bit: leaflets rest on their id's low byte; for ids above 255 a second pass draws the high byte.
+	const bool bHighPass = bStencil && UPlantIdentityComponent::MaxLeafIdInWorld(GetWorld()) > 255;
 	if (bStencil)
 	{
 		StencilCapture->CaptureScene();
 	}
+	if (bHighPass)
+	{
+		UPlantIdentityComponent::SetStencilByteInWorld(GetWorld(), 1);
+		StencilCapture->TextureTarget = StencilHighTarget;
+		StencilCapture->CaptureScene();
+		StencilCapture->TextureTarget = StencilTarget;
+		UPlantIdentityComponent::SetStencilByteInWorld(GetWorld(), 0);
+	}
 
 	TArray<FColor> Color;
-	TArray<FLinearColor> Depth, StencilColor;
+	TArray<FLinearColor> Depth, StencilColor, StencilHighColor;
 	FlushRenderingCommands();
 	if (bStencil)
 	{
-		if (!StencilTarget->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(StencilColor) || StencilColor.Num() != ImageWidth * ImageHeight)
+		TArray<uint8> Low, High;
+		const int32 N = ImageWidth * ImageHeight;
+		const bool bRead = StencilTarget->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(StencilColor) && StencilColor.Num() == N
+			&& (!bHighPass || (StencilHighTarget->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(StencilHighColor) && StencilHighColor.Num() == N));
+		if (!bRead)
 		{
 			UE_LOG(LogSimCamera, Error, TEXT("CaptureFrame %d: stencil readback failed; frame has no stencil"), FrameId);
 		}
-		else if (!StencilToIds(StencilColor, Out.Stencil))
+		else if (!StencilToIds(StencilColor, Low) || (bHighPass && !StencilToIds(StencilHighColor, High)))
 		{
-			UE_LOG(LogSimCamera, Warning, TEXT("CaptureFrame %d: stencil image does not hold leaf ids (material not ready?); frame has no stencil"), FrameId);
+			const bool bLowBad = Low.Num() == 0;
+			const TArray<FLinearColor>& Bad = bLowBad ? StencilColor : StencilHighColor;
+			int32 First = 0;
+			TArray<uint8> One;
+			while (First < Bad.Num() && StencilToIds({Bad[First]}, One)) { ++First; }
+			const FLinearColor V = Bad.IsValidIndex(First) ? Bad[First] : FLinearColor::Black;
+			UE_LOG(LogSimCamera, Warning, TEXT("CaptureFrame %d: %s stencil pass does not hold leaf ids (material not ready?), first bad pixel %d = (%.4f, %.4f, %.4f); frame has no stencil"),
+				FrameId, bLowBad ? TEXT("low-byte") : TEXT("high-byte"), First, V.R, V.G, V.B);
+		}
+		else
+		{
+			CombineStencilBytes(Low, bHighPass ? &High : nullptr, Out.Stencil);
 		}
 	}
 	if (!RgbTarget->GameThread_GetRenderTargetResource()->ReadPixels(Color)
