@@ -1,4 +1,4 @@
-"""uv run -m oracle_edge --profile dev_mac [--max-frames N] [--replay | --schedule PATH] [--no-spray]"""
+"""uv run -m oracle_edge --profile dev_mac [--max-frames N] [--replay | --schedule PATH] [--disease-settings PATH] [--no-spray]"""
 
 from __future__ import annotations
 
@@ -26,6 +26,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--schedule", type=Path, default=None, help="replay this lesion schedule file (same form as lesion_schedule.json)"
     )
+    parser.add_argument(
+        "--disease-settings",
+        type=Path,
+        default=None,
+        help="world model settings file instead of the profile's (same form as disease_settings.yaml)",
+    )
     parser.add_argument("--no-spray", action="store_true", help="baseline run: detect but never spray")
     parser.add_argument("-v", "--verbose", action="store_true", help="debug logging")
     args = parser.parse_args(argv)
@@ -38,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
     profile = load_profile(args.profile)
     if args.schedule is not None:
         profile = replace(profile, lesion_schedule=args.schedule.resolve())
+    if args.disease_settings is not None:
+        profile = replace(profile, disease_settings=args.disease_settings.resolve())
     run(
         profile,
         max_frames=args.max_frames,

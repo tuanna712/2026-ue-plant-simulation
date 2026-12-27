@@ -13,6 +13,7 @@ import yaml
 class SeedSpec:
     per_plant: int  # active lesions placed on random leaves of each plant on the first day
     day: int  # sim day the season starts
+    leaves: tuple[int, ...] = ()  # if set: one seed lesion on each of these leaves instead of the random picks
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,11 @@ class DiseaseSettings:
                 raise KeyError(f"disease settings are missing '{f.name}'")
             values[f.name] = raw[f.name]
         seeds = values["seeds"]
-        values["seeds"] = SeedSpec(per_plant=int(seeds["per_plant"]), day=int(seeds["day"]))
+        values["seeds"] = SeedSpec(
+            per_plant=int(seeds["per_plant"]),
+            day=int(seeds["day"]),
+            leaves=tuple(int(i) for i in seeds.get("leaves") or ()),
+        )
         for name in ("latent_days", "protection_days"):
             values[name] = int(values[name])
         for f in fields(cls):

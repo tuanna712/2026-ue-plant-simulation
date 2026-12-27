@@ -86,16 +86,26 @@ class WorldModel:
         if self.store:
             self.store.add_leaves(self.leaves.rows())
         new = []
-        for plant_id, plant_leaves in sorted(self.leaves.plants().items()):
-            ids = [leaf.leaf_id for leaf in plant_leaves]
-            picks = self._rng.choice(ids, size=s.seeds.per_plant, replace=s.seeds.per_plant > len(ids))
-            for leaf_id in picks:
-                u, v = self.leaves[int(leaf_id)].random_point(self._rng, SEED_EDGE_MARGIN_MM)
-                new.append(
-                    self._add(int(leaf_id), u, v, self.day - s.latent_days, None, LesionStage.ACTIVE, s.initial_radius_mm)
-                )
+        for leaf_id in self._seed_leaves():
+            u, v = self.leaves[leaf_id].random_point(self._rng, SEED_EDGE_MARGIN_MM)
+            new.append(self._add(leaf_id, u, v, self.day - s.latent_days, None, LesionStage.ACTIVE, s.initial_radius_mm))
         self._snapshot(new)
         return self.day_state()
+
+    def _seed_leaves(self) -> list[int]:
+        """seeds.leaves if the settings name them, else seeds.per_plant random leaves of each plant."""
+        seeds = self.settings.seeds
+        if seeds.leaves:
+            known = {leaf.leaf_id for leaf in self.leaves}
+            unknown = [i for i in seeds.leaves if i not in known]
+            if unknown:
+                raise KeyError(f"seed leaves {unknown} are not in the leaf registry")
+            return list(seeds.leaves)
+        picks: list[int] = []
+        for _, plant_leaves in sorted(self.leaves.plants().items()):
+            ids = [leaf.leaf_id for leaf in plant_leaves]
+            picks += [int(i) for i in self._rng.choice(ids, size=seeds.per_plant, replace=seeds.per_plant > len(ids))]
+        return picks
 
     def next_day(self, hits: frozenset[int]) -> DayStateMsg:
         if self.day is None:

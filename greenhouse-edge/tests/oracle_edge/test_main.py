@@ -25,3 +25,10 @@ def test_schedule_replays_that_file(monkeypatch):
     assert kw["source"] == "replay"
     assert kw["max_frames"] == 5
     assert profile.lesion_schedule == path
+
+
+def test_disease_settings_override(monkeypatch):
+    path = EDGE_ROOT / "config" / "disease_settings_scan.yaml"
+    profile, kw = run_main(monkeypatch, ["--disease-settings", str(path)])
+    assert kw["source"] == "world"
+    assert profile.disease_settings == path

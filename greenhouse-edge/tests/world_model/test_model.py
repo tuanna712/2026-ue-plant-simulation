@@ -84,6 +84,28 @@ def test_first_day_seeds_active_lesions(tmp_path):
     assert lesion.stage == LesionStage.ACTIVE and lesion.radius_mm == 1.0
 
 
+def test_seed_leaves_replace_random_picks(tmp_path):
+    settings = replace(BASE, seeds=SeedSpec(per_plant=1, day=0, leaves=(2, 3)))
+    day0 = WorldModel(settings, registry(tmp_path), seed=0).first_day()
+    assert sorted(l.leaf_id for l in day0.lesions) == [2, 3]
+    assert all(l.stage == LesionStage.ACTIVE for l in day0.lesions)
+
+
+def test_unknown_seed_leaf_raises(tmp_path):
+    settings = replace(BASE, seeds=SeedSpec(per_plant=1, day=0, leaves=(99,)))
+    with pytest.raises(KeyError, match="99"):
+        WorldModel(settings, registry(tmp_path), seed=0).first_day()
+
+
+def test_scan_settings_seed_the_scanned_plant():
+    base = DiseaseSettings.load(EDGE_ROOT / "config" / "disease_settings.yaml")
+    scan = DiseaseSettings.load(EDGE_ROOT / "config" / "disease_settings_scan.yaml")
+    assert base.seeds.leaves == ()
+    assert replace(scan, seeds=base.seeds) == base  # only the seeds differ
+    leaves = LeafRegistry.load(EDGE_ROOT / "config" / "leaf_ids.json")
+    assert scan.seeds.leaves and all(leaves[i].plant_id == 2 for i in scan.seeds.leaves)
+
+
 def test_same_seed_same_history(tmp_path):
     settings = replace(BASE, infection_prob_per_day=0.5)
     histories = []

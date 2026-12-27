@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B7 (day loop). B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** B8 (point-cloud export). B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -49,6 +49,7 @@
 | 2026-12-24 | B3 lighting | Dark leaflet undersides fixed: `FloorBounce` light (2 lux, no shadows) and Two Sided Foliage `M_Leaf`; `LevelView` checks leaflet brightness and repeatability. Runtime `r.DynamicGlobalIlluminationMethod` switch hangs the game at frame 1 (do not use). |
 | 2026-12-24 | B5.1–B5.3 | Protocol golden files (9, every type) shared by Python and C++; static libzmq 4.3.5 built from source (Homebrew's needs libsodium and macOS 26); own msgpack subset and zmq C API because cppzmq/msgpack-cxx need exceptions; `ProtocolCodec` re-encodes every golden file byte for byte. 25 automation tests (Metal and headless), 170 Python tests pass. |
 | 2026-12-24 | B5.4–B5.7 | Link (`FSimBridgeLink`, receive thread), `USimBridgeSettings` in Project Settings, `FSimLockstep` + `USimLockstepSubsystem` (fixed 30 Hz step from the first day_state, resend on timeout), `ASimDebugHUD` overlay (C++ HUD, not a widget blueprint). Headless end-to-end with `oracle_edge`: 300 frames, ~23 frames/s, recovers from an edge `kill -9`. Surprises: unquoted `//` in an ini value is a comment; ground truth at the B3 camera pose sees no seeded lesion until day 9 (tiny or hidden, confirmed by traces matching depth); `FloorBounce` light needed a lower `ForwardShadingPriority`. Unity-build clashes in tests fixed (`FinishCompiling` shared in `SimTestWorld.h`). 32 automation tests (Metal and headless), 170 Python tests pass. B5.8 left for a teammate. |
+| 2026-12-27 | B7 | Day loop with the world model, 14 days (280 frames, seed 0, 0 resends). Random seeds put almost every lesion outside the one-plant scan (1 seen, out of reach), so `seeds.leaves` and `--disease-settings` were added and `config/disease_settings_scan.yaml` seeds the 4 scanned plant-2 leaflets: 5 sprays, 10 hits, 9 lesions controlled by day 13 and no longer growing. Against `--no-spray`: AUDPC 1760 vs 5034 mm²·day, reduction 0.65 (plumbing check). 212 Python |
 | 2026-12-27 | B6 | Spray robot: UR5e (meshes from Universal Robots' BSD-3 description, converted by `tools/make_robot_meshes.py`) on a lift on a pipe-rail cart, closed-form IK (`FUrArm`), D435 and nozzle on the flange, 4-stop scan route of one plant, `ExecuteCommand` with hits within `r_spray` of the spray's landing point. Changed from the plan: no skeletal mesh, Control Rig or Niagara (exact IK is deterministic and testable headless; a fitted cone draws the spray). Edge: nozzle aimed along the camera-to-lesion ray (was along the camera axis), `oracle.min_size_px` 20, `--schedule`. 57/57 Unreal tests headless and twice with Metal, 208 Python; scan schedule: 3 visible lesions, 3 sprays, 3 hits, 0 resends; about 9.4 fps |
 | 2026-12-27 | B1b.10 | Final checks pass: 50/50 Unreal tests headless and twice with Metal, 198 Python; probe 82 of 93 (88 %); capture about 79 ms; 300 frames on seed 4, 0 resends, about 9 fps; replay 2 sprays. Fixed an extra frame and 5 s wait after `-SimBridgeQuitAfter`. Task B1b done |
 | 2026-12-27 | B1b.9 | Realism pass against the reference photo (accepted): denser, longer leaves; diffusing glass and a wall fill light; glossy four-stop fruit; white gutter with coir slabs and drip lines; lobed, serrated leaflets. New `Camera.ReferenceView` comparison view and `make_side_by_side.py`. Repeat-capture limits now relative (6 % of luma); leaflet stretch limit 6 % → 7 %. 50/50 Unreal tests headless and twice with Metal, 198 Python; probe 82 of 93 (88 %); capture about 80 ms; 300 frames, 0 resends |
@@ -89,9 +90,9 @@
   - [x] Task B3 Simulated D435if
   - [ ] Task B4 Offline transfer check
   - [ ] Task B5 SimBridge plugin and lockstep
-  - [ ] Task B1b Realistic tomato plant (before B6)
-  - [ ] Task B6 Arm and spray
-  - [ ] Task B7 Day loop
+  - [x] Task B1b Realistic tomato plant (before B6)
+  - [x] Task B6 Arm and spray
+  - [x] Task B7 Day loop
   - [ ] Task B8 Point-cloud export
 - [ ] **Phase C** Real edge app replaces the oracle
 - [ ] **Phase D** Move to target
@@ -658,10 +659,15 @@ Plan and reasons: [261224-2109-realistic-tomato-plant-plan.md](261224-2109-reali
 
 ### Task B7: Day loop
 
-- [ ] **Step B7.1:** `USimLockstepSubsystem` day-state callback → `ALesionManager::ApplyDayState` before the next capture; frames carry the new `sim_day`. (Wired and tested in B5: `SimBridge.Lockstep.FakeEdge`, end-to-end days 0–14; check again with the season run here.)
-- [ ] **Step B7.2:** Run the oracle with `WorldModel` (real leaf registry, seed 0) for 14 days.
-- [ ] **Step B7.3:** Check: lesions appear, grow and spread in Unreal; sprayed lesions turn `controlled` (dried look) and stop growing; `run.sqlite` has 14 days of `lesion_day` and `leaf_day` rows.
-- [ ] **Step B7.4:** Run the same seed with `--no-spray` and compare with `uv run -m evaluator`. Log the AUDPC reduction (plumbing check, not a report number). Commit.
+- [x] **Step B7.1:** `USimLockstepSubsystem` day-state callback → `ALesionManager::ApplyDayState` before the next capture; frames carry the new `sim_day`. (Wired and tested in B5: `SimBridge.Lockstep.FakeEdge`, end-to-end days 0–14; check again with the season run here.)
+  - Season run: `frame` rows carry `sim_day` 0–13, 20 frames each; the day-15 state is applied too (`lesion_day` days 0–14).
+- [x] **Step B7.2:** Run the oracle with `WorldModel` (real leaf registry, seed 0) for 14 days.
+  - With `config/disease_settings.yaml` (280 frames, 0 resends): 10 seed lesions over the 5 plants, 29 active on day 14, but the one-plant scan saw only 1 of them, from the far side of the row, and its spray was refused as out of reach (Y +24 cm, beyond the arm from the near aisle). Correct behaviour, but it does not exercise spray → controlled.
+  - Added `seeds.leaves` to the disease settings (one seed lesion on each listed leaf instead of `per_plant` random picks; unknown leaves raise) and `--disease-settings PATH` to `oracle_edge`. `config/disease_settings_scan.yaml` equals `disease_settings.yaml` except for the seeds: leaves 893, 926, 999 and 1050 (plant 2, the leaflets of `lesion_schedule_scan.json`). 4 new tests; 212 Python pass.
+- [x] **Step B7.3:** Check: lesions appear, grow and spread in Unreal; sprayed lesions turn `controlled` (dried look) and stop growing; `run.sqlite` has 14 days of `lesion_day` and `leaf_day` rows.
+  - Scan-seed season (280 frames, 0 resends): 5 sprays, all `ok`, 10 lesions hit (1 → 1, 2 → 2, 3 → 4, 4 → 3, 6, 8, 5 → 5, 7, 9, 10). Lesions spread from 4 to 10; on day 13: 9 controlled, 1 latent, 0 active. Controlled lesions keep their radius (lesion 3: 0.5 mm a day up to 5.5 mm, then 5.5 mm from day 10 on) and stay in the ground truth. `lesion_day` and `leaf_day` have days 0–14. The controlled look is the one `GreenhouseSim.Lesions.RenderCheck` checks with Metal (B2).
+- [x] **Step B7.4:** Run the same seed with `--no-spray` and compare with `uv run -m evaluator`. Log the AUDPC reduction (plumbing check, not a report number). Commit.
+  - Same settings and seed, `--no-spray`: 0 sprays, 12 active and 7 latent on day 14. Evaluator: AUDPC 1760 vs 5034 mm²·day, **reduction 0.65**, 90 % of lesions controlled. Plumbing check only: placeholder disease values, one plant, hand-picked seeds.
 
 ### Task B8: Point-cloud export for re-ID
 

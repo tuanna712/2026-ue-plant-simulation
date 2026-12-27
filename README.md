@@ -69,7 +69,7 @@ sqlite3 runs/dev_mac/<timestamp>/run.sqlite 'select * from day_summary'
 
 Stop either process with Ctrl+C; the run database is closed cleanly.
 
-The oracle simulates the disease with `world_model` by default. `--replay` plays the fixed `config/lesion_schedule.json` instead, and `--no-spray` records a baseline run.
+The oracle simulates the disease with `world_model` by default. `--replay` plays the fixed `config/lesion_schedule.json` instead, and `--no-spray` records a baseline run. `--disease-settings config/disease_settings_scan.yaml` starts the season on four plant-2 leaflets the robot's one-plant scan route sees (with the random seeds of `disease_settings.yaml`, most lesions start where the scan never looks).
 
 Headless seasons (no Unreal, about 0.1 s each) and the comparison:
 
