@@ -60,6 +60,9 @@ private:
 	TUniquePtr<FSimLockstep> Lockstep;
 	float FixedFrameRate = 30.f;
 	int32 QuitAfterFrames = 0;
+	/** -PointCloudDir=<dir> (relative to the project folder): write FPointCloudExporter clouds there at each day state. */
+	FString PointCloudDir;
+	int32 PointCloudPoints = 0;
 	int32 QuitInTicks = 0;
 	bool bFixedStep = false;
 	FString Status = TEXT("no camera rig in this level");

@@ -80,6 +80,8 @@ uv run -m world_model --policy oracle --detection-rate 0.8
 uv run -m evaluator runs/dev_mac                 # table + runs/dev_mac/report.csv
 ```
 
+Ground-truth point clouds for re-ID: start the sim (standalone `-game`, or Play with the same arguments) with `-PointCloudDir=<dir>` (relative to `greenhouse-sim/`) and, optionally, `-PointCloudPoints=N` (default 50000 per plant). At each day state it writes `<dir>/day_<NN>_plant_<N>.ply` for the 5 plants with leaf ids: binary little-endian PLY, ROS world frame in metres, with `x y z nx ny nz u v` floats and `plant_id leaf_id lesion_id` ints (`lesion_id` 0 = healthy). A folder under `greenhouse-edge/runs/` stays out of Git.
+
 Disease parameters live in `config/disease_settings.yaml` (placeholder values until replaced from the build plan).
 
 Later, the ROS 2 edge app replaces the oracle with the same protocol:

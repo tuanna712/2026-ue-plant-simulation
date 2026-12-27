@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B8 (point-cloud export). B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** Phase B done except B4 and B5.8; next: write the detailed Phase C plan. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -49,6 +49,7 @@
 | 2026-12-24 | B3 lighting | Dark leaflet undersides fixed: `FloorBounce` light (2 lux, no shadows) and Two Sided Foliage `M_Leaf`; `LevelView` checks leaflet brightness and repeatability. Runtime `r.DynamicGlobalIlluminationMethod` switch hangs the game at frame 1 (do not use). |
 | 2026-12-24 | B5.1–B5.3 | Protocol golden files (9, every type) shared by Python and C++; static libzmq 4.3.5 built from source (Homebrew's needs libsodium and macOS 26); own msgpack subset and zmq C API because cppzmq/msgpack-cxx need exceptions; `ProtocolCodec` re-encodes every golden file byte for byte. 25 automation tests (Metal and headless), 170 Python tests pass. |
 | 2026-12-24 | B5.4–B5.7 | Link (`FSimBridgeLink`, receive thread), `USimBridgeSettings` in Project Settings, `FSimLockstep` + `USimLockstepSubsystem` (fixed 30 Hz step from the first day_state, resend on timeout), `ASimDebugHUD` overlay (C++ HUD, not a widget blueprint). Headless end-to-end with `oracle_edge`: 300 frames, ~23 frames/s, recovers from an edge `kill -9`. Surprises: unquoted `//` in an ini value is a comment; ground truth at the B3 camera pose sees no seeded lesion until day 9 (tiny or hidden, confirmed by traces matching depth); `FloorBounce` light needed a lower `ForwardShadingPriority`. Unity-build clashes in tests fixed (`FinishCompiling` shared in `SimTestWorld.h`). 32 automation tests (Metal and headless), 170 Python tests pass. B5.8 left for a teammate. |
+| 2026-12-27 | B8 | Ground-truth point clouds for re-ID: `FPointCloudExporter` samples the leaflets' front surfaces (counts split by area, then by triangle), labels each point with plant, leaf and lesion, and writes binary PLY in the ROS world frame; the sim writes one file per plant at each day state with `-PointCloudDir=<dir>` (changed from the plan's run folder, which the sim does not know). 60/60 Unreal tests headless; 3-day season: 20 files, per-leaf counts within 5.0 % of the registry areas |
 | 2026-12-27 | B7 | Day loop with the world model, 14 days (280 frames, seed 0, 0 resends). Random seeds put almost every lesion outside the one-plant scan (1 seen, out of reach), so `seeds.leaves` and `--disease-settings` were added and `config/disease_settings_scan.yaml` seeds the 4 scanned plant-2 leaflets: 5 sprays, 10 hits, 9 lesions controlled by day 13 and no longer growing. Against `--no-spray`: AUDPC 1760 vs 5034 mm²·day, reduction 0.65 (plumbing check). 212 Python |
 | 2026-12-27 | B6 | Spray robot: UR5e (meshes from Universal Robots' BSD-3 description, converted by `tools/make_robot_meshes.py`) on a lift on a pipe-rail cart, closed-form IK (`FUrArm`), D435 and nozzle on the flange, 4-stop scan route of one plant, `ExecuteCommand` with hits within `r_spray` of the spray's landing point. Changed from the plan: no skeletal mesh, Control Rig or Niagara (exact IK is deterministic and testable headless; a fitted cone draws the spray). Edge: nozzle aimed along the camera-to-lesion ray (was along the camera axis), `oracle.min_size_px` 20, `--schedule`. 57/57 Unreal tests headless and twice with Metal, 208 Python; scan schedule: 3 visible lesions, 3 sprays, 3 hits, 0 resends; about 9.4 fps |
 | 2026-12-27 | B1b.10 | Final checks pass: 50/50 Unreal tests headless and twice with Metal, 198 Python; probe 82 of 93 (88 %); capture about 79 ms; 300 frames on seed 4, 0 resends, about 9 fps; replay 2 sprays. Fixed an extra frame and 5 s wait after `-SimBridgeQuitAfter`. Task B1b done |
@@ -93,7 +94,7 @@
   - [x] Task B1b Realistic tomato plant (before B6)
   - [x] Task B6 Arm and spray
   - [x] Task B7 Day loop
-  - [ ] Task B8 Point-cloud export
+  - [x] Task B8 Point-cloud export
 - [ ] **Phase C** Real edge app replaces the oracle
 - [ ] **Phase D** Move to target
 
@@ -671,10 +672,16 @@ Plan and reasons: [261224-2109-realistic-tomato-plant-plan.md](261224-2109-reali
 
 ### Task B8: Point-cloud export for re-ID
 
-**Files:** C++ `Source/GreenhouseSim/{Public,Private}/PointCloudExporter.{h,cpp}`; output `greenhouse-edge/runs/<profile>/<ts>/clouds/day_<NN>_plant_<N>.ply` (git-ignored)
+**Files:** C++ `Source/GreenhouseSim/{Public,Private}/PointCloudExporter.{h,cpp}`, `Private/Tests/PointCloudExporterTest.cpp`, hook in `SimLockstepSubsystem.cpp`; output `<-PointCloudDir>/day_<NN>_plant_<N>.ply` (was `runs/<profile>/<ts>/clouds/`: the sim does not know the edge's run folder, so the folder is a sim argument; one under `greenhouse-edge/runs/` is git-ignored)
 
-- [ ] **Step B8.1:** Sample points on leaflet meshes (area-weighted, N per plant), each with `plant_id`, `leaf_id` labels; write binary PLY.
-- [ ] **Step B8.2:** Check: load one PLY in Python (`uv run python -c ...` with numpy), per-leaf point counts match leaflet areas within 10 %. Commit. Tick Phase B.
+- [x] **Step B8.1:** Sample points on leaflet meshes (area-weighted, N per plant), each with `plant_id`, `leaf_id` labels; write binary PLY.
+  - `FPointCloudExporter::SamplePlant`: each leaflet's front surface gets its share of N by bent surface area (largest remainder, so counts do not scatter on small leaflets), then points spread over its triangles by area (barycentric). Per point: position and front normal in the ROS world frame (m), leaflet UV, `plant_id`, `leaf_id`, `lesion_id` (the day's visible lesion whose disc holds the point, 0 = healthy). Stems, fruit and background plants (no leaf ids) are not sampled.
+  - `WritePly`: binary little-endian, `float x y z nx ny nz u v`, `int plant_id leaf_id lesion_id` (44 bytes a point), comments with frame, `sim_day` and `plant_id`. `ExportDay` writes every plant with leaf ids; seed `plant_id * 1000 + sim_day` (new points each day, same on a rerun).
+  - Sim arguments `-PointCloudDir=<dir>` (relative to `greenhouse-sim/`) and `-PointCloudPoints=N` (default 50000, 2.2 MB a file): `USimLockstepSubsystem` exports after each `ApplyDayState`.
+  - Tests `GreenhouseSim.PointCloud.{SamplePlant,LesionLabels,ExportDay}`: count, per-leaflet counts vs flat areas (worst 3.6 % over the leaflets with 20+ points; every leaflet within max(2 points, 10 %)), points on their leaflet at their UV within 0.2 mm, front normals, same seed same points; lesion labels only inside their disc, latent ones none, counts 39 / 37.2 and 13 / 16.5 expected at 400k points; PLY header, 44 bytes a point, no file for a plant without leaf ids. 60/60 Unreal tests headless.
+- [x] **Step B8.2:** Check: load one PLY in Python (`uv run python -c ...` with numpy), per-leaf point counts match leaflet areas within 10 %. Commit. Tick Phase B.
+  - 60-frame season (4 day states, scan seeds, 0 resends) with `-PointCloudDir`: 20 files (days 0–3 × plants 0–4). Read with numpy (`np.frombuffer` on the header's dtype): every leaflet of each plant has points, every `leaf_id` is in `config/leaf_ids.json`, worst per-leaf count error 5.0 % against `area_mm2` (leaves with 20+ expected points), unit normals, labelled lesion ids are visible lesions of that day in `run.sqlite` (1-2 points each at 50k: early lesions are 1-2 mm; the UV and the lesion states give exact discs).
+  - Phase B not ticked: B4 (D-FINE-N weights, PlantSeg) and B5.8 (teammate on Windows/Linux) are still open.
 
 ## Phase C: real edge app (outline; detail it in a new plan when Phase B is done)
 

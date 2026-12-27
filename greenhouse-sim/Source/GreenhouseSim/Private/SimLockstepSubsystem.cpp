@@ -8,6 +8,7 @@
 #include "Misc/Parse.h"
 
 #include "LesionManager.h"
+#include "PointCloudExporter.h"
 #include "SimBridgeLink.h"
 #include "SimBridgeSettings.h"
 #include "SimCameraRig.h"
@@ -52,6 +53,13 @@ void USimLockstepSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	FixedFrameRate = Settings->FixedFrameRate;
 	FParse::Value(FCommandLine::Get(), TEXT("SimBridgeQuitAfter="), QuitAfterFrames);
+	if (FParse::Value(FCommandLine::Get(), TEXT("PointCloudDir="), PointCloudDir) && !PointCloudDir.IsEmpty())
+	{
+		PointCloudDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), PointCloudDir);
+		PointCloudPoints = FPointCloudExporter::DefaultPointsPerPlant;
+		FParse::Value(FCommandLine::Get(), TEXT("PointCloudPoints="), PointCloudPoints);
+		UE_LOG(LogSimLockstep, Display, TEXT("SimBridge: point clouds (%d points per plant) go to %s"), PointCloudPoints, *PointCloudDir);
+	}
 
 	FSimLockstep::FCallbacks Callbacks;
 	Callbacks.MakeFrame = [this](int64 FrameId, int32 SimDay, FFrameMsg& OutFrame, FGroundTruthMsg& OutGroundTruth)
@@ -63,6 +71,16 @@ void USimLockstepSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		if (ALesionManager* Manager = Lesions.Get())
 		{
 			Manager->ApplyDayState(DayState);
+		}
+		if (!PointCloudDir.IsEmpty())
+		{
+			FString Error;
+			const int32 Files = FPointCloudExporter::ExportDay(GetWorld(), PointCloudDir, DayState, PointCloudPoints, Error);
+			if (!Error.IsEmpty())
+			{
+				UE_LOG(LogSimLockstep, Warning, TEXT("SimBridge: day %d point clouds: %s"), DayState.SimDay, *Error);
+			}
+			UE_LOG(LogSimLockstep, Log, TEXT("SimBridge: day %d: %d point clouds written"), DayState.SimDay, Files);
 		}
 		if (ASprayRobot* SprayRobot = Robot.Get(); SprayRobot && !SprayRobot->IsScanning())
 		{
