@@ -42,4 +42,13 @@ namespace SimFrame
 
 	/** Pose of an Unreal camera (looking along X) -> pose of its ROS optical frame (z forward, x right, y down). */
 	GREENHOUSESIM_API FTransform UnrealCameraToRosOptical(const FTransform& UnrealCameraPose);
+
+	/** ROS world point (m) -> Unreal world point (cm). */
+	GREENHOUSESIM_API FVector RosToUnrealPosition(const FVector& RosM);
+
+	/** Inverse of UnrealToRos: a ROS body pose -> the Unreal pose of the same body. */
+	GREENHOUSESIM_API FTransform RosToUnreal(const FTransform& RosPose);
+
+	/** Inverse of UnrealCameraToRosOptical: a ROS optical frame -> an Unreal camera pose looking along its X. */
+	GREENHOUSESIM_API FTransform RosOpticalToUnrealCamera(const FTransform& RosOptical);
 }

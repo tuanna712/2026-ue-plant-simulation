@@ -33,7 +33,8 @@ def profile(tmp_path):
         edge_to_sim_endpoint=f"tcp://127.0.0.1:{free_port()}",
         ack_timeout_s=0.5,
     )
-    return replace(p, link=link, logs_dir=tmp_path)
+    # The synthetic lesions start at a few pixels: detect every one (min_size_px is about Unreal's glimpses).
+    return replace(p, link=link, oracle=replace(p.oracle, min_size_px=0), logs_dir=tmp_path)
 
 
 class OracleThread(threading.Thread):
@@ -92,7 +93,7 @@ def normal_run(tmp_path_factory):
         edge_to_sim_endpoint=f"tcp://127.0.0.1:{free_port()}",
         ack_timeout_s=0.5,
     )
-    profile = replace(p, link=link, logs_dir=tmp_path_factory.mktemp("runs"))
+    profile = replace(p, link=link, oracle=replace(p.oracle, min_size_px=0), logs_dir=tmp_path_factory.mktemp("runs"))
     oracle = OracleThread(profile)
     oracle.start()
     result = sim_against(lambda: [oracle], profile, NUM_FRAMES)

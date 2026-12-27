@@ -79,6 +79,15 @@ public:
 	/** Same, for a scene capture (its transform, FOV and texture target size). */
 	TArray<FLesionGT> ComputeGroundTruth(const USceneCaptureComponent2D* Capture, const TArray<const AActor*>& Ignore = {}) const;
 
+	/** World point (cm) at a lesion's centre; false if its leaflet is not in the level. */
+	bool LesionWorldCenter(const FLesionState& Lesion, FVector& OutPoint) const;
+
+	/**
+	 * Lesions of the day (any stage, latent ones too) a spray hits: centre within RadiusCm of the spray's hit point HitCm, and
+	 * reached from NozzleCm (nothing but their own leaflet in between). Sorted by id.
+	 */
+	TArray<int64> LesionsInSpray(const FVector& NozzleCm, const FVector& HitCm, double RadiusCm, const TArray<const AActor*>& Ignore = {}) const;
+
 	const FDayStateMsg& GetDayState() const { return DayState; }
 
 	/** Render target of a leaflet that currently shows lesions, or null. */

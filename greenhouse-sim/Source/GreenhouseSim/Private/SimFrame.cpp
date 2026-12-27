@@ -60,4 +60,25 @@ namespace SimFrame
 		const FVector Down = -UnrealToRosDirection(R.GetAxisZ());
 		return FTransform(FromAxes(Right, Down, Forward), UnrealToRosPosition(UnrealCameraPose.GetLocation()));
 	}
+
+	FVector RosToUnrealPosition(const FVector& RosM)
+	{
+		return UnrealToRosDirection(RosM) * 100.0; // the y flip is its own inverse
+	}
+
+	FTransform RosToUnreal(const FTransform& RosPose)
+	{
+		const FQuat R = RosPose.GetRotation();
+		const FQuat Q = FromAxes(UnrealToRosDirection(R.GetAxisX()), -UnrealToRosDirection(R.GetAxisY()), UnrealToRosDirection(R.GetAxisZ()));
+		return FTransform(Q, RosToUnrealPosition(RosPose.GetLocation()));
+	}
+
+	FTransform RosOpticalToUnrealCamera(const FTransform& RosOptical)
+	{
+		const FQuat R = RosOptical.GetRotation();
+		const FVector Forward = UnrealToRosDirection(R.GetAxisZ());
+		const FVector Right = UnrealToRosDirection(R.GetAxisX());
+		const FVector Up = -UnrealToRosDirection(R.GetAxisY());
+		return FTransform(FromAxes(Forward, Right, Up), RosToUnrealPosition(RosOptical.GetLocation()));
+	}
 }

@@ -24,6 +24,7 @@ oracle:
   spray_duration_s: 0.4
   spray_standoff_m: 0.15 # nozzle distance in front of the lesion
   frames_per_day: 20     # oracle moves to the next sim day after this many frames
+  min_size_px: 20        # GT lesions with fewer visible pixels are not detected (glimpses between leaves cannot be aimed at)
   seed: 0
 season:
   days: 30

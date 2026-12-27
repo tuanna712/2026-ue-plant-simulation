@@ -64,6 +64,7 @@ Header: `frame_id`, `detections` (list of `{box, score, label}`).
 
 **`command`**: move the arm and/or nozzle, optionally spray. Unreal executes commands in order and answers each with `command_result`.
 Header: `command_id`, `arm_target` (pose or `nil`), `nozzle_target` (pose or `nil`), `spray` (bool), `spray_duration_s` (> 0 when `spray` is true).
+`nozzle_target` is the nozzle's pose in the world, written like an optical frame: the nozzle sprays along its z axis; the roll about z is free (Unreal picks one the arm reaches). The spray lands on the first surface along z (within 40 cm). Unreal answers `ok` false with `detail` starting `unreachable` when the arm cannot get there (`DA_RobotConfig`: UR5e on a lift on the aisle's pipe rail). `arm_target` alone is not supported yet (`ok` false).
 
 ## Order
 

@@ -345,6 +345,45 @@ TArray<FLesionGT> ALesionManager::ComputeGroundTruth(const USceneCaptureComponen
 	return ComputeGroundTruth(View, Ignore);
 }
 
+bool ALesionManager::LesionWorldCenter(const FLesionState& Lesion, FVector& OutPoint) const
+{
+	const TMap<int32, FLeafletRef> Leaflets = FindLeaflets();
+	const FLeafletRef* Leaflet = Leaflets.Find(Lesion.LeafId);
+	return Leaflet && Leaflet->Plant->LeafletWorldPoint(Lesion.LeafId, Lesion.Uv, OutPoint);
+}
+
+TArray<int64> ALesionManager::LesionsInSpray(const FVector& NozzleCm, const FVector& HitCm, double RadiusCm, const TArray<const AActor*>& Ignore) const
+{
+	TArray<int64> Hits;
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return Hits;
+	}
+	const TMap<int32, FLeafletRef> Leaflets = FindLeaflets();
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(LesionSprayHit), /*bTraceComplex=*/false);
+	Query.AddIgnoredActors(Ignore);
+	for (const FLesionState& Lesion : DayState.Lesions)
+	{
+		const FLeafletRef* Leaflet = Leaflets.Find(Lesion.LeafId);
+		FVector Center;
+		if (!Leaflet || !Leaflet->Plant->LeafletWorldPoint(Lesion.LeafId, Lesion.Uv, Center) || FVector::Dist(Center, HitCm) > RadiusCm)
+		{
+			continue;
+		}
+		// The spray must get there: anything else in the way (another leaflet, a stem) catches it.
+		FHitResult Hit;
+		const bool bBlocked = World->LineTraceSingleByChannel(Hit, NozzleCm, Center, ECC_Visibility, Query);
+		if (bBlocked && !(Hit.GetComponent() == Leaflet->Component && Hit.Distance >= FVector::Dist(NozzleCm, Center) - OcclusionToleranceCm))
+		{
+			continue;
+		}
+		Hits.Add(Lesion.LesionId);
+	}
+	Hits.Sort();
+	return Hits;
+}
+
 UTextureRenderTarget2D* ALesionManager::GetLeafletRenderTarget(int32 LeafId) const
 {
 	const TObjectPtr<UTextureRenderTarget2D>* Target = RenderTargets.Find(LeafId);

@@ -68,10 +68,12 @@ def test_is_a_day_state_source_that_keeps_sprayed_lesions(schedule):
     assert sprayed == {1}
 
 
-def test_schedule_matches_leaf_registry(schedule):
+@pytest.mark.parametrize("name", ["lesion_schedule.json", "lesion_schedule_scan.json"])
+def test_schedule_matches_leaf_registry(name):
     from world_model import LeafRegistry
 
     registry = LeafRegistry.load(EDGE_ROOT / "config" / "leaf_ids.json")
+    schedule = LesionSchedule.load(EDGE_ROOT / "config" / name)
     for day in range(3):
         for lesion in schedule.day_state(day).lesions:
             assert registry[lesion.leaf_id].plant_id == lesion.plant_id

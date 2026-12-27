@@ -235,3 +235,13 @@ def test_no_spray_policy_sends_no_commands():
     out = policy.on_frame(*make_pair(1))
     assert of_type(out, CommandMsg) == []
     assert out[-1] == AckMsg(1)
+
+
+def test_lesions_below_min_size_are_not_detected():
+    # make_pair's lesions cover 9 px: a 10 px minimum drops them (no detections, no sprays), 9 px keeps them.
+    for minimum, expected in ((10, 0), (9, 2)):
+        policy, _ = make_policy(replace(SETTINGS, min_size_px=minimum))
+        out = policy.on_frame(*make_pair(0))
+        detections = next(m for m in out if isinstance(m, DetectionsMsg))
+        assert len(detections.detections) == expected
+        assert sum(isinstance(m, CommandMsg) for m in out) == expected

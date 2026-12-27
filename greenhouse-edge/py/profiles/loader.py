@@ -32,6 +32,7 @@ class OracleSettings:
     spray_standoff_m: float
     frames_per_day: int
     seed: int
+    min_size_px: int = 0  # GT lesions smaller than this (visible pixels) are not "detected", as a detector would miss them
 
 
 @dataclass(frozen=True)
@@ -104,6 +105,7 @@ def load_profile(name: str, root: Path = EDGE_ROOT) -> Profile:
             spray_standoff_m=float(_value(oracle, "spray_standoff_m", "oracle")),
             frames_per_day=int(_value(oracle, "frames_per_day", "oracle")),
             seed=int(_value(oracle, "seed", "oracle")),
+            min_size_px=int(oracle.get("min_size_px", 0)),
         ),
         season=SeasonSettings(
             days=int(_value(season, "days", "season")),

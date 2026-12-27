@@ -48,7 +48,7 @@ bool FSimFrameRoundTripTest::RunTest(const FString& Parameters)
 {
 	// For random poses and points, the point seen in the camera / body frame maps to the same ROS world point.
 	FRandomStream Random(42);
-	double WorstOptical = 0.0, WorstBody = 0.0;
+	double WorstOptical = 0.0, WorstBody = 0.0, WorstInverse = 0.0;
 	for (int32 Trial = 0; Trial < 200; ++Trial)
 	{
 		const FTransform Pose(FRotator(Random.FRandRange(-89, 89), Random.FRandRange(-180, 180), Random.FRandRange(-180, 180)),
@@ -70,10 +70,22 @@ bool FSimFrameRoundTripTest::RunTest(const FString& Parameters)
 			AddError(FString::Printf(TEXT("improper rotation for pose %s"), *Pose.ToString()));
 			return false;
 		}
+
+		// And back to Unreal (commands carry ROS poses).
+		WorstInverse = FMath::Max(WorstInverse, FVector::Dist(SimFrame::RosToUnrealPosition(RosWorld), WorldCm) / 100.0);
+		const FTransform BackBody = SimFrame::RosToUnreal(Body);
+		const FTransform BackCamera = SimFrame::RosOpticalToUnrealCamera(Optical);
+		for (const FTransform* Back : {&BackBody, &BackCamera})
+		{
+			WorstInverse = FMath::Max(WorstInverse, FVector::Dist(Back->GetLocation(), Pose.GetLocation()) / 100.0);
+			WorstInverse = FMath::Max(WorstInverse, (Back->GetRotation().GetAxisX() - Pose.GetRotation().GetAxisX()).GetAbsMax());
+			WorstInverse = FMath::Max(WorstInverse, (Back->GetRotation().GetAxisZ() - Pose.GetRotation().GetAxisZ()).GetAbsMax());
+		}
 	}
-	Note(*this, FString::Printf(TEXT("worst round-trip error: optical %.2e m, body %.2e m"), WorstOptical, WorstBody));
+	Note(*this, FString::Printf(TEXT("worst round-trip error: optical %.2e m, body %.2e m, back to Unreal %.2e"), WorstOptical, WorstBody, WorstInverse));
 	TestTrue(TEXT("optical round trip below 1 um"), WorstOptical < 1e-6);
 	TestTrue(TEXT("body round trip below 1 um"), WorstBody < 1e-6);
+	TestTrue(TEXT("ROS -> Unreal inverts Unreal -> ROS"), WorstInverse < 1e-6);
 	return true;
 }
 

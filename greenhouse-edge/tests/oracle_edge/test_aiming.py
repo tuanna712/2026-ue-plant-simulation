@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from oracle_edge.aiming import backproject, depth_at, nozzle_pose
+from oracle_edge.aiming import backproject, depth_at, nozzle_pose, rotate
 from protocol import FrameMsg, Intrinsics, Pose
 
 RGB_K = Intrinsics(width=40, height=30, fx=20.0, fy=20.0, cx=20.0, cy=15.0)
@@ -74,3 +74,16 @@ def test_nozzle_pose_standoff():
     pose = nozzle_pose(np.array([0.0, 0.0, 1.0]), Pose.identity(), 0.15)
     assert np.allclose(pose.position, [0.0, 0.0, 0.85])
     assert pose.orientation == Pose.identity().orientation
+
+
+def test_nozzle_pose_aims_at_an_off_axis_target():
+    # A lesion 30 degrees right of the camera axis: the nozzle sprays along the camera-to-lesion ray, not along the axis.
+    camera = Pose((0.1, 0.2, 0.3), (0.0, 0.0, math.sin(0.2), math.cos(0.2)))  # rolled 0.4 rad about its z
+    target = backproject(20.0 + 20.0 * math.tan(math.radians(30)), 15.0, 0.8, RGB_K, camera)
+    pose = nozzle_pose(target, camera, 0.15)
+    ray = (target - np.array(camera.position)) / np.linalg.norm(target - np.array(camera.position))
+    assert np.allclose(np.array(pose.position) + 0.15 * ray, target)
+    assert np.allclose(rotate(pose.orientation, np.array([0.0, 0.0, 1.0])), ray)
+    assert math.isclose(np.linalg.norm(pose.orientation), 1.0)
+    # The smallest turn from the camera: the axis the turn is about (camera y here) keeps its direction.
+    assert np.allclose(rotate(pose.orientation, np.array([0.0, 1.0, 0.0])), rotate(camera.orientation, np.array([0.0, 1.0, 0.0])))

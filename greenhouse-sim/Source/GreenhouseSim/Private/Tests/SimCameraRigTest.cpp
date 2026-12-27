@@ -26,6 +26,8 @@
 #include "ShaderCompiler.h"
 #include "SimCameraRig.h"
 #include "SimTestWorld.h"
+#include "SprayRobot.h"
+#include "RobotConfig.h"
 
 using namespace GreenhouseSimTests;
 
@@ -764,6 +766,102 @@ bool FSimCameraReferenceViewTest::RunTest(const FString& Parameters)
 	Rig->SetActorTransform(Pose);
 	TestTrue(TEXT("close-up capture is valid"), Closeup.IsValid());
 	SaveImages(FPaths::ProjectSavedDir() / TEXT("CameraRigCheck/Closeup"), Closeup);
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCameraRobotScanViewTest, "GreenhouseSim.Camera.RobotScanView", TestFlags)
+bool FSimCameraRobotScanViewTest::RunTest(const FString& Parameters)
+{
+	// The wrist camera at each stop of the robot's scan route (B6.4), and the robot seen from the aisle. Saves
+	// Saved/CameraRigCheck/RobotStop<N> and RobotOverview; the rig and the robot go back after.
+	if (!FApp::CanEverRender())
+	{
+		AddInfo(TEXT("skipped: no renderer (-nullrhi)"));
+		return true;
+	}
+	ASimCameraRig* Rig = nullptr;
+	ASprayRobot* Robot = nullptr;
+	for (const FWorldContext& Context : GEngine->GetWorldContexts())
+	{
+		if (Context.WorldType == EWorldType::Game && Context.World())
+		{
+			for (TActorIterator<ASimCameraRig> It(Context.World()); It && !Rig; ++It) { Rig = *It; }
+			for (TActorIterator<ASprayRobot> It(Context.World()); It && !Robot; ++It) { Robot = *It; }
+		}
+	}
+	if (!Rig || !Robot)
+	{
+		AddInfo(TEXT("skipped: no SimCameraRig and SprayRobot in a game world (run with -game on L_GreenhouseRow)"));
+		return true;
+	}
+	TestTrue(TEXT("the robot is parked, not scanning (the link has no edge)"), !Robot->IsScanning());
+	FinishCompiling();
+	const FTransform Pose = Rig->GetActorTransform();
+	const URobotConfig* Config = Robot->Config ? Robot->Config.Get() : GetDefault<URobotConfig>();
+	TestTrue(TEXT("robot has its UR5e meshes"), Config->LinkMeshes.Num() == ASprayRobot::NumLinks);
+	Robot->StartScan(Rig);
+	int32 FrameId = 100;
+	for (int32 Stop = 0; Stop < Config->ScanPoses.Num(); ++Stop)
+	{
+		Robot->PrepareFrame(); // first frame at this stop
+		TestEqual(TEXT("scan stop"), Robot->GetScanIndex(), Stop);
+		for (int32 Settle = 0; Settle < 3; ++Settle)
+		{
+			Rig->CaptureFrame(FrameId++);
+		}
+		const FSimCapture Frame = Rig->CaptureFrame(FrameId++);
+		if (!TestTrue(TEXT("capture is valid"), Frame.IsValid()))
+		{
+			break;
+		}
+		const FViewStats Stats = MeasureView(Frame);
+		Note(*this, FString::Printf(TEXT("stop %d: camera %s, mean luma %.0f, %.0f%% leaflet pixels, leaflet luma median %.0f"),
+			Stop, *Rig->GetActorLocation().ToString(), Stats.Luma, 100.0 * Stats.LeafFraction, Stats.Median));
+		TestTrue(TEXT("camera rig follows the wrist"), Rig->GetActorTransform().Equals(Robot->GetCameraTransform(), 1e-3));
+		TestTrue(FString::Printf(TEXT("stop %d sees the plant (%.0f%% leaflet pixels)"), Stop, 100.0 * Stats.LeafFraction), Stats.LeafFraction > 0.2);
+		SaveImages(FPaths::ProjectSavedDir() / FString::Printf(TEXT("CameraRigCheck/RobotStop%d"), Stop), Frame);
+		// The scan plant's (plant 2) best-seen leaflets, for picking lesion_schedule.json lesions the route sees.
+		TMap<int32, int32> Pixels;
+		for (const uint16 Id : Frame.Stencil)
+		{
+			if (Id > 2 * 400 && Id <= 3 * 400)
+			{
+				++Pixels.FindOrAdd(Id);
+			}
+		}
+		Pixels.ValueSort([](int32 A, int32 B) { return A > B; });
+		FString Best;
+		int32 Shown = 0;
+		for (const TPair<int32, int32>& Leaf : Pixels)
+		{
+			if (Shown++ == 6) { break; }
+			Best += FString::Printf(TEXT(" %d:%d"), Leaf.Key, Leaf.Value);
+		}
+		Note(*this, FString::Printf(TEXT("stop %d: plant 2 leaflets (id:pixels)%s"), Stop, *Best));
+		for (int32 K = 1; K < Config->ScanPoses[Stop].Frames; ++K)
+		{
+			Robot->PrepareFrame();
+		}
+	}
+
+	// The robot at the second stop, seen from down the aisle.
+	Robot->PrepareFrame();
+	Robot->PrepareFrame(); // next round: stop 0 again, then hold
+	Rig->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	const FVector Eye(-130.0, -190.0, 140.0);
+	Rig->SetActorLocationAndRotation(Eye, FRotationMatrix::MakeFromX(Robot->GetCameraTransform().GetLocation() - FVector(0.0, 0.0, 25.0) - Eye).Rotator());
+	for (int32 Settle = 0; Settle < 3; ++Settle)
+	{
+		Rig->CaptureFrame(FrameId++);
+	}
+	const FSimCapture Overview = Rig->CaptureFrame(FrameId++);
+	TestTrue(TEXT("overview capture is valid"), Overview.IsValid());
+	SaveImages(FPaths::ProjectSavedDir() / TEXT("CameraRigCheck/RobotOverview"), Overview);
+
+	Robot->StopScan();
+	Rig->SetActorTransform(Pose);
+	TestFalse(TEXT("robot parked again"), Robot->IsScanning());
 	return true;
 }
 

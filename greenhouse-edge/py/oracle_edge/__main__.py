@@ -1,4 +1,4 @@
-"""uv run -m oracle_edge --profile dev_mac [--max-frames N] [--replay] [--no-spray]"""
+"""uv run -m oracle_edge --profile dev_mac [--max-frames N] [--replay | --schedule PATH] [--no-spray]"""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import argparse
 import logging
 import signal
 import sys
+from dataclasses import replace
+from pathlib import Path
 
 from oracle_edge.app import run
 from profiles import load_profile
@@ -21,6 +23,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--replay", action="store_true", help="replay config lesion_schedule.json instead of simulating the disease"
     )
+    parser.add_argument(
+        "--schedule", type=Path, default=None, help="replay this lesion schedule file (same form as lesion_schedule.json)"
+    )
     parser.add_argument("--no-spray", action="store_true", help="baseline run: detect but never spray")
     parser.add_argument("-v", "--verbose", action="store_true", help="debug logging")
     args = parser.parse_args(argv)
@@ -30,10 +35,13 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     install_stop_signals()
+    profile = load_profile(args.profile)
+    if args.schedule is not None:
+        profile = replace(profile, lesion_schedule=args.schedule.resolve())
     run(
-        load_profile(args.profile),
+        profile,
         max_frames=args.max_frames,
-        source="replay" if args.replay else "world",
+        source="replay" if args.replay or args.schedule is not None else "world",
         spray=not args.no_spray,
     )
     return 0

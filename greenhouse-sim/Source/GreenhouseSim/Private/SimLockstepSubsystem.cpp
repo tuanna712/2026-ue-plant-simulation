@@ -12,6 +12,7 @@
 #include "SimBridgeSettings.h"
 #include "SimCameraRig.h"
 #include "SimMessageBuilder.h"
+#include "SprayRobot.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimLockstep, Log, All);
 
@@ -63,17 +64,29 @@ void USimLockstepSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		{
 			Manager->ApplyDayState(DayState);
 		}
+		if (ASprayRobot* SprayRobot = Robot.Get(); SprayRobot && !SprayRobot->IsScanning())
+		{
+			SprayRobot->StartScan(Rig.Get());
+		}
 		StartFixedStep();
 	};
 	Callbacks.OnDetections = [this](const FDetectionsMsg& Detections) { OnDetections.Broadcast(Detections); };
-	Callbacks.OnCommand = [](const FCommandMsg& Command)
+	Callbacks.OnCommand = [this](const FCommandMsg& Command)
 	{
+		if (ASprayRobot* SprayRobot = Robot.Get())
+		{
+			return SprayRobot->ExecuteCommand(Command, Lesions.Get(), FixedFrameRate);
+		}
 		FCommandResultMsg Result;
 		Result.bOk = false;
 		Result.Detail = TEXT("spraying is not simulated yet");
 		return Result;
 	};
 	Lockstep = MakeUnique<FSimLockstep>(*Link, MoveTemp(Callbacks), Settings->AckTimeoutS);
+	if (TActorIterator<ASprayRobot> RobotIt(&InWorld); RobotIt)
+	{
+		Robot = *RobotIt; // takes the camera when the edge connects (first day_state), not before
+	}
 	Status = TEXT("waiting for the edge");
 	UE_LOG(LogSimLockstep, Display, TEXT("SimBridge bound: sim->edge %s, edge->sim %s; waiting for the edge's first day_state"),
 		*Link->SimToEdgeEndpoint(), *Link->EdgeToSimEndpoint());
@@ -140,13 +153,18 @@ bool USimLockstepSubsystem::MakeFrame(int64 FrameId, int32 SimDay, FFrameMsg& Ou
 	{
 		return false;
 	}
+	ASprayRobot* SprayRobot = Robot.Get();
+	if (SprayRobot)
+	{
+		SprayRobot->PrepareFrame();
+	}
 	const FSimCapture Capture = Camera->CaptureFrame(int32(FrameId));
 	if (!Capture.IsValid())
 	{
 		return false;
 	}
 	OutFrame = FSimMessageBuilder::MakeFrame(Capture, SimDay, GetWorld()->GetTimeSeconds());
-	OutGroundTruth = FSimMessageBuilder::MakeGroundTruth(Capture, Manager->ComputeGroundTruth(Camera->RgbCapture, {Camera}));
+	OutGroundTruth = FSimMessageBuilder::MakeGroundTruth(Capture, Manager->ComputeGroundTruth(Camera->RgbCapture, {Camera, SprayRobot}));
 	return true;
 }
 

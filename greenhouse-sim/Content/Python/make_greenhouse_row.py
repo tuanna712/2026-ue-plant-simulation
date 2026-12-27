@@ -9,7 +9,8 @@ make_plant_assets.py fills its leaflet outlines and plant materials; without the
 generated outlines and plain colours.
 Run make_lesion_assets.py first so the lesion manager gets the stamps, make_plant_assets.py so the plants get
 their leaflet outlines and materials, make_camera_assets.py so the camera rig (D435Rig) finds its stencil material,
-and make_greenhouse_assets.py for the floor film, slabs, pipes, steel and glass.
+and make_greenhouse_assets.py for the floor film, slabs, pipes, steel and glass; make_robot_assets.py for the spray robot
+(DA_RobotConfig).
 
 The greenhouse (B1b.8): the row of plants with leaf ids (y = 0), background plants without ids around it (the rest of
 the row, its partner row and the next double row), gutters with stone wool slabs, heating pipes (pipe rail) in the
@@ -298,6 +299,18 @@ def build_camera():
     return rig
 
 
+def build_robot():
+    """The spraying robot on the aisle's pipe rail, parked down the aisle until the link starts its scan (B6)."""
+    robot = spawn(unreal.SprayRobot, unreal.Vector(0.0, AISLES_Y_CM[0], 0.0), unreal.Rotator(0, 0, 0), "SprayRobot")
+    config = unreal.load_asset(f"{CORE}/DA_RobotConfig")
+    if config is None:
+        unreal.log_warning("make_greenhouse_row: no DA_RobotConfig yet; run make_robot_assets.py, then this script again")
+    else:
+        robot.set_editor_property("config", config)  # reruns the construction: meshes, parked pose
+    log(f"spray robot on the rail at y = {AISLES_Y_CM[0]} cm")
+    return robot
+
+
 def check_plants(plants):
     seen = set()
     for plant in plants:
@@ -335,6 +348,7 @@ def main():
     build_scene(sun, bounce, sky)
     build_lesion_manager()
     build_camera()
+    build_robot()
 
     # Unreal Python drops a bool return value and gives the out params; None when the call returned false.
     result = unreal.LeafRegistryLibrary.export_leaf_registry(world, "")

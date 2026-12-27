@@ -102,9 +102,11 @@ class OraclePolicy:
         return out
 
     def _detect(self, gt: GroundTruthMsg) -> list[tuple[int, Detection]]:
-        """GT lesions as detections (lesion_id, detection), with seeded dropout and jitter."""
+        """GT lesions of at least min_size_px as detections (lesion_id, detection), with seeded dropout and jitter."""
         found = []
         for lesion in gt.lesions:
+            if lesion.size_px < self.settings.min_size_px:
+                continue  # a glimpse (a few pixels between leaves): too small to detect or to aim at
             if self._rng.random() < self.settings.dropout:
                 continue
             box = lesion.box

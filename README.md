@@ -122,5 +122,6 @@ Each run writes one SQLite database, `greenhouse-edge/runs/<profile>/<timestamp>
 
 - Latency numbers only count from the Jetson with TensorRT. Dev mode is for logic, not timing.
 - Lesion stamp textures come from the PlantSeg **training** split only (`tools/make_lesion_stamps.py`).
+- The robot arm is a UR5e built from Universal Robots' ROS 2 description (BSD-3-Clause): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Disease settings (r_s, d, L, r_spray, P) live in `greenhouse-edge/config/disease_settings.yaml` and are fixed before scored runs.
 - Folder and file names follow [.claude/skills/project-structure/SKILL.md](.claude/skills/project-structure/SKILL.md).

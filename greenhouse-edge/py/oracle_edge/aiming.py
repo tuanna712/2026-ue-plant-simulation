@@ -42,10 +42,36 @@ def depth_at(frame: FrameMsg, u: float, v: float) -> float | None:
     return float(np.median(valid)) / 1000.0
 
 
+def quat_multiply(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    """Hamilton product a * b of (x, y, z, w) quaternions: rotate by b, then by a."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    )
+
+
+def turn_between(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float, float]:
+    """Smallest rotation (x, y, z, w) taking unit vector a onto unit vector b (a and b not opposite)."""
+    axis = np.cross(a, b)
+    q = np.array([*axis, 1.0 + float(np.dot(a, b))])
+    q /= np.linalg.norm(q)
+    return tuple(float(c) for c in q)
+
+
 def nozzle_pose(target: np.ndarray, camera_pose: Pose, standoff_m: float) -> Pose:
-    """Nozzle standoff_m before the target on the camera-to-target ray, aimed like the camera."""
+    """Nozzle standoff_m before the target on the camera-to-target ray, spraying (z) along that ray.
+
+    The orientation is the camera's turned by the smallest rotation that points its optical axis at the target, so the
+    spray lands on the lesion wherever it is in the image; the roll about the spray axis does not matter.
+    """
     camera = np.array(camera_pose.position, dtype=float)
     ray = target - camera
     direction = ray / np.linalg.norm(ray)
     position = target - standoff_m * direction
-    return Pose(tuple(float(c) for c in position), camera_pose.orientation)
+    axis = rotate(camera_pose.orientation, np.array([0.0, 0.0, 1.0]))
+    orientation = quat_multiply(turn_between(axis, direction), camera_pose.orientation)
+    return Pose(tuple(float(c) for c in position), orientation)
