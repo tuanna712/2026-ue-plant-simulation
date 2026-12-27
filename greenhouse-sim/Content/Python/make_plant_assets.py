@@ -10,11 +10,11 @@ then make_greenhouse_row.py, which rebuilds the plants with these materials.
 - /Game/GreenhouseSim/Plants/Materials/M_Leaf: one-sided, Two Sided Foliage shading.
   - Base colour: the front or the back texture, picked by vertex colour (ATomatoPlant paints the front section white
     and the back section black), times a per-leaflet shade from custom primitive data (0 = brightness offset,
-    1 = youth: lighter, yellower green at the head).
+    1 = youth: lighter, yellower green at the head), and by a crop-wide LeafTint (a yellower green, B1b.9).
   - Lesions blend over it as before: lerp(leaf, LesionRT.rgb, LesionRT.a * LesionAmount), and pass no light.
   - Normal map, roughness 0.55; transmission colour per leaflet (LeafTransmission).
 - MI_Leaf_##: M_Leaf with leaflet ##'s textures and transmission colour.
-- M_Stem: green, rough, with a pale rim from the hairs. M_Fruit: glossy, colour parameter "Color" (ATomatoPlant
+- M_Stem: green, rough, with a pale rim from the hairs. M_Fruit: glossy (roughness 0.2), colour parameter "Color" (ATomatoPlant
   tints each fruit by ripeness).
 - DA_PlantConfig: LeafletOutlines (outline + MI_Leaf_## per leaflet, from leaflets.json), LeafletMaterial = M_Leaf,
   StemMaterial = M_Stem, FruitMaterial = M_Fruit.
@@ -34,10 +34,13 @@ CONFIG = "/Game/GreenhouseSim/Core/DA_PlantConfig"
 OLD_LEAF_MATERIAL = f"{PLANTS}/M_Leaf"  # before B1b.7 (make_lesion_assets.py)
 ROUGHNESS = 0.55
 YOUNG_TINT = unreal.LinearColor(1.25, 1.3, 0.75, 1.0)  # young leaves: lighter, yellower green
-STEM_COLOR = unreal.LinearColor(0.11, 0.22, 0.05, 1.0)
+# Whole-crop tint over the leaflet textures: the reference photo's leaves are a yellower green (red / green about 0.77;
+# the textures alone gave about 0.6 in the sim). B1b.9.
+LEAF_TINT = unreal.LinearColor(1.3, 1.0, 0.8, 1.0)
+STEM_COLOR = unreal.LinearColor(0.15, 0.30, 0.07, 1.0)  # lighter since B1b.9: the photo's stems are a fresh green
 HAIR_COLOR = unreal.LinearColor(0.42, 0.50, 0.32, 1.0)
 FRUIT_COLOR = unreal.LinearColor(0.55, 0.03, 0.02, 1.0)
-LEAF_PARAMS = ["LeafBack", "LeafFront", "LeafNormal", "LeafTransmission", "LesionAmount", "LesionRT"]
+LEAF_PARAMS = ["LeafBack", "LeafFront", "LeafNormal", "LeafTint", "LeafTransmission", "LesionAmount", "LesionRT"]
 
 assets = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -170,8 +173,12 @@ def build_leaf_material(default_textures):
     shade = expr(material, unreal.MaterialExpressionMultiply, -950, 450)
     connect(one_plus, "", shade, "A")
     connect(age_tint, "", shade, "B")
+    tint = expr(material, unreal.MaterialExpressionVectorParameter, -1100, 100, parameter_name="LeafTint", default_value=LEAF_TINT)
+    tinted = expr(material, unreal.MaterialExpressionMultiply, -950, -150)
+    connect(leaf, "", tinted, "A")
+    connect(tint, "", tinted, "B")
     shaded = expr(material, unreal.MaterialExpressionMultiply, -800, -100)
-    connect(leaf, "", shaded, "A")
+    connect(tinted, "", shaded, "A")
     connect(shade, "", shaded, "B")
 
     # Lesions, as before B1b.7.
@@ -237,7 +244,7 @@ def build_stem_material():
     hair = expr(material, unreal.MaterialExpressionConstant3Vector, -700, 100, constant=HAIR_COLOR)
     # Fine hairs catch light at grazing angles: a pale rim (Fresnel).
     rim = expr(material, unreal.MaterialExpressionFresnel, -700, 250, exponent=2.5, base_reflect_fraction=0.0)
-    rim_amount = expr(material, unreal.MaterialExpressionMultiply, -450, 250, const_b=0.6)
+    rim_amount = expr(material, unreal.MaterialExpressionMultiply, -450, 250, const_b=0.3)  # 0.6 washed stems grey
     connect(rim, "", rim_amount, "A")
     blend = expr(material, unreal.MaterialExpressionLinearInterpolate, -250, 0)
     connect(color, "", blend, "A")
@@ -254,7 +261,7 @@ def build_fruit_material():
     material = new_material("M_Fruit", MATERIALS)
     color = expr(material, unreal.MaterialExpressionVectorParameter, -500, -100, parameter_name="Color", default_value=FRUIT_COLOR)
     output(material, color, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    output(material, expr(material, unreal.MaterialExpressionConstant, -500, 100, r=0.3), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    output(material, expr(material, unreal.MaterialExpressionConstant, -500, 100, r=0.2), "", unreal.MaterialProperty.MP_ROUGHNESS)
     compile_and_save(material)
     log(f"built {MATERIALS}/M_Fruit")
     return material

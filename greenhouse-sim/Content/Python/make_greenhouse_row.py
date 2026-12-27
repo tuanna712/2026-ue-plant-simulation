@@ -31,7 +31,15 @@ NUM_PLANTS = 5
 PLANT_SPACING_CM = 50.0
 FLOOR_SIZE_M = (20.0, 12.0)
 FLOOR_CENTER_CM = (0.0, 100.0)
-SUN_LUX = 6.0
+SUN_LUX = 4.0
+# Under diffusing glass most light is diffuse: a strong sky light (default 1), so fruit and leaves in the canopy's
+# shade are not near black (B1b.9, reference photo).
+SKY_INTENSITY = 2.5
+# Wall fill: diffusing glass walls scatter daylight sideways into the rows. The sky light barely gets into a dense
+# canopy, so a weak shadowless light across the aisle (towards +Y, the camera's view) stands in for it, as FloorBounce
+# does for the floor. Without it fruit and leaves in the canopy's shade are near black.
+WALL_FILL_LUX = 1.5
+SUN_SOURCE_ANGLE_DEG = 3.0  # diffusing glass scatters the sun: soft shadows (a clear sky gives about 0.5)
 FLOOR_BOUNCE_LUX = 2.5  # about 40 % of the sun: light floor cover (raised from 2.0 for the denser B1b.5 canopy)
 CAMERA_POSE_CM = (0.0, -85.0, 70.0)  # D435 rig: in the aisle beside the middle plant, looking across the row (+Y)
 # Background plants (no leaf ids): x positions per row y. The id row continues past the 5 plants with ids.
@@ -44,15 +52,17 @@ BACKGROUND_ROWS_CM = {
     280.0: ROW_X_CM,
 }
 ROW_LENGTH_CM = 950.0
-GUTTER_CM = (25.0, 3.0)  # width, height (on the floor)
-SLAB_CM = (95.0, 15.0, 7.5)  # length, width, height (on the gutter)
+# Gutter: a white trough on the floor (as in data/reference/row_01.png) holding dark coir slabs, two drip lines on top.
+GUTTER_CM = (28.0, 11.0, 1.5)  # width, wall height, wall and base thickness
+SLAB_CM = (95.0, 20.0, 8.0)  # length, width, height (on the trough base)
+DRIP_LINE_CM = 1.6  # tube diameter
 PIPE_DIAMETER_CM = 5.1
 PIPE_Z_CM = 10.0
 AISLES_Y_CM = (-85.0, 140.0)  # pipe rail centre lines; the rails are 55 cm apart
 PIPE_GAUGE_CM = 55.0
 WIRE_Z_CM = 350.0
 POSTS_X_CM = (-400.0, 0.0, 400.0)
-POSTS_Y_CM = (-200.0, 380.0)
+POSTS_Y_CM = (-300.0, 380.0)  # the aisle side leaves room for the reference view (B1b.9)
 EAVES_Z_CM = 450.0
 RIDGE_Z_CM = 520.0
 GREENHOUSE_LENGTH_CM = 1200.0
@@ -109,6 +119,7 @@ def build_lighting():
     sun = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 500), unreal.Rotator(0, -50, 30), "Sun")
     sun.light_component.set_editor_property("atmosphere_sun_light", True)
     sun.light_component.set_intensity(SUN_LUX)
+    sun.light_component.set_editor_property("light_source_angle", SUN_SOURCE_ANGLE_DEG)
     sun.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)  # GreenhouseScene turns it per run
     # The sun, not the floor bounce, lights translucency and volumetric fog (two equal priorities warn on screen).
     sun.light_component.set_editor_property("forward_shading_priority", 1)
@@ -119,9 +130,15 @@ def build_lighting():
     bounce.light_component.set_editor_property("cast_shadows", False)
     bounce.light_component.set_editor_property("atmosphere_sun_light", False)
     bounce.light_component.set_editor_property("forward_shading_priority", 0)
+    fill = spawn(unreal.DirectionalLight, unreal.Vector(0, -150, 100), unreal.Rotator(0, -15, 90), "WallFill")
+    fill.light_component.set_intensity(WALL_FILL_LUX)
+    fill.light_component.set_editor_property("cast_shadows", False)
+    fill.light_component.set_editor_property("atmosphere_sun_light", False)
+    fill.light_component.set_editor_property("forward_shading_priority", 0)
     spawn(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), label="SkyAtmosphere")
     sky = spawn(unreal.SkyLight, unreal.Vector(0, 0, 300), label="SkyLight")
     sky.light_component.set_editor_property("real_time_capture", True)
+    sky.light_component.set_intensity(SKY_INTENSITY)
     sky.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     spawn(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), label="HeightFog")
     return sun, bounce, sky
@@ -149,16 +166,24 @@ def box(label, center, size, material, shape="Cube", rotation=unreal.Rotator(0, 
 
 
 def build_structure():
-    gutter, slab, pipe, steel, glass = (surface(n) for n in ("MI_Gutter", "MI_StoneWool", "MI_HeatingPipe", "MI_Steel", "M_Glass"))
+    gutter, slab, drip, pipe, steel, glass = (surface(n) for n in ("MI_Gutter", "MI_Substrate", "MI_DripLine", "MI_HeatingPipe",
+                                                                 "MI_Steel", "M_Glass"))
     along_x = unreal.Rotator(0, 90, 0)  # a basic-shape cylinder stands along Z; pitch 90 lays it along X
     count = 0
     for y in BACKGROUND_ROWS_CM:
-        box(f"Gutter_{y:+.0f}", (0, y, GUTTER_CM[1] / 2), (ROW_LENGTH_CM + 50, GUTTER_CM[0], GUTTER_CM[1]), gutter)
+        width, wall, thick = GUTTER_CM
+        length = ROW_LENGTH_CM + 50
+        box(f"Gutter_{y:+.0f}_Base", (0, y, thick / 2), (length, width, thick), gutter)
+        for side in (-1, 1):
+            box(f"Gutter_{y:+.0f}_Wall{side:+d}", (0, y + side * (width - thick) / 2, wall / 2), (length, thick, wall), gutter)
         n = int(ROW_LENGTH_CM // 100)
         for i in range(n + 1):
             x = (i - n / 2) * 100.0
-            box(f"Slab_{y:+.0f}_{i:02d}", (x, y, GUTTER_CM[1] + SLAB_CM[2] / 2), SLAB_CM, slab)
+            box(f"Slab_{y:+.0f}_{i:02d}", (x, y, thick + SLAB_CM[2] / 2), SLAB_CM, slab)
             count += 1
+        for side in (-1, 1):
+            box(f"DripLine_{y:+.0f}{side:+d}", (0, y + side * 0.3 * SLAB_CM[1], thick + SLAB_CM[2] + DRIP_LINE_CM / 2),
+                (DRIP_LINE_CM, DRIP_LINE_CM, length), drip, "Cylinder", along_x)
         box(f"CropWire_{y:+.0f}", (0, y, WIRE_Z_CM), (0.5, 0.5, GREENHOUSE_LENGTH_CM), steel, "Cylinder", along_x, shadows=False)
     for aisle in AISLES_Y_CM:
         for side in (-0.5, 0.5):
@@ -180,6 +205,14 @@ def build_structure():
     for name, y, roll in (("RoofGlass_Front", ridge_y - half / 2, slope), ("RoofGlass_Back", ridge_y + half / 2, -slope)):
         box(name, (0, y, (EAVES_Z_CM + RIDGE_Z_CM) / 2), (GREENHOUSE_LENGTH_CM, width, 1.0), glass, "Plane",
             unreal.Rotator(roll, 0, 0), shadows=False)
+    # Diffusing glass walls: the far side and both ends (the camera never looks back across the aisle).
+    far_y, ends_x = POSTS_Y_CM[1] + 20.0, GREENHOUSE_LENGTH_CM / 2
+    box("GlassWall_Far", (0, far_y, EAVES_Z_CM / 2), (GREENHOUSE_LENGTH_CM, EAVES_Z_CM, 1.0), glass, "Plane",
+        unreal.Rotator(90, 0, 0), shadows=False)
+    span = far_y - POSTS_Y_CM[0]
+    for name, x in (("GlassWall_Left", -ends_x), ("GlassWall_Right", ends_x)):
+        box(name, (x, POSTS_Y_CM[0] + span / 2, EAVES_Z_CM / 2), (span, EAVES_Z_CM, 1.0), glass, "Plane",
+            unreal.Rotator(90, 0, 90), shadows=False)
     log(f"greenhouse: {len(BACKGROUND_ROWS_CM)} gutters with {count} slabs, {2 * len(AISLES_Y_CM)} heating pipes, "
         f"{len(POSTS_X_CM) * len(POSTS_Y_CM)} posts, glass roof")
 

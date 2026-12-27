@@ -46,7 +46,7 @@ bool FLesionScheduleTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("day 0 lesions"), Day.Lesions.Num(), 2);
-	TestEqual(TEXT("lesion 1 leaf"), Day.Lesions[0].LeafId, 865);
+	TestEqual(TEXT("lesion 1 leaf"), Day.Lesions[0].LeafId, 929);
 	TestEqual(TEXT("lesion 1 active"), Day.Lesions[0].Stage, ELesionStage::Active);
 	TestEqual(TEXT("lesion 1 uv"), Day.Lesions[0].Uv, FVector2D(0.42, 0.55));
 	TestEqual(TEXT("lesion 2 latent"), Day.Lesions[1].Stage, ELesionStage::Latent);

@@ -20,8 +20,11 @@ namespace
 	const FLinearColor LeafGreen(0.08f, 0.32f, 0.06f);
 	const FLinearColor StemGreen(0.16f, 0.30f, 0.08f);
 	const FLinearColor StringColor(0.75f, 0.72f, 0.62f);
+	// Ripening (linear colour): green, yellow-orange (breaker), orange-red, red. Four stops, so half-ripe fruit is not
+	// the olive brown a straight green-to-orange blend gives.
 	const FLinearColor FruitGreen(0.14f, 0.36f, 0.05f);
-	const FLinearColor FruitOrange(0.80f, 0.32f, 0.04f);
+	const FLinearColor FruitBreaker(0.62f, 0.42f, 0.05f);
+	const FLinearColor FruitOrange(0.78f, 0.16f, 0.03f);
 	const FLinearColor FruitRed(0.55f, 0.03f, 0.02f);
 	constexpr int32 TubeSides = 6;
 	constexpr int32 RachisSegments = 10;
@@ -50,7 +53,10 @@ namespace
 
 	FLinearColor RipeColor(double Ripeness)
 	{
-		return Ripeness < 0.5 ? FMath::Lerp(FruitGreen, FruitOrange, float(Ripeness * 2.0)) : FMath::Lerp(FruitOrange, FruitRed, float(Ripeness * 2.0 - 1.0));
+		const FLinearColor Stops[] = {FruitGreen, FruitBreaker, FruitOrange, FruitRed};
+		const double T = FMath::Clamp(Ripeness, 0.0, 1.0) * 3.0;
+		const int32 I = FMath::Min(2, int32(T));
+		return FMath::Lerp(Stops[I], Stops[I + 1], float(T - I));
 	}
 
 	/** Woody parts in one mesh section: open tubes along polylines. */
@@ -575,7 +581,8 @@ void ATomatoPlant::RebuildPlant()
 			Up = Up.IsNearlyZero() ? FVector::CrossProduct(Tangent, FVector::RightVector).GetSafeNormal() : Up.GetSafeNormal();
 			const FVector Side = FVector::CrossProduct(Up, Tangent).GetSafeNormal();
 			const double Angle = FMath::DegreesToRadians(AngleDeg);
-			const double Tilt = FMath::DegreesToRadians(Random.FRandRange(5.f, 15.f) + 15.0 * Age);
+			// Leaflets hang below the rachis, older ones more, so from the aisle many show their faces.
+			const double Tilt = FMath::DegreesToRadians(Random.FRandRange(10.f, 25.f) + 25.0 * Age);
 			const FVector Flat = (Tangent * FMath::Cos(Angle) + Side * (Sign * FMath::Sin(Angle))).GetSafeNormal();
 			const FVector Dir = (Flat * FMath::Cos(Tilt) - Up * FMath::Sin(Tilt)).GetSafeNormal();
 			const FVector Base = At + Dir * StalkCm;
@@ -583,8 +590,8 @@ void ATomatoPlant::RebuildPlant()
 			{
 				Wood.Add({At, Base}, {StalkRadius, StalkRadius * 0.8});
 			}
-			// Leaflets turn their faces towards the light: halfway between the rachis' up and the sky.
-			const FVector Facing = (Up + FVector::UpVector).GetSafeNormal();
+			// Leaflets turn their faces towards the light, but mostly follow the rachis: two thirds its up, a third the sky.
+			const FVector Facing = (2.0 * Up + FVector::UpVector).GetSafeNormal();
 			AddLeaflet(MakePlacement(Kind, I, LengthMm, Age), Base, LeafletRotation(Dir, Facing, Random.FRandRange(-15.f, 15.f)));
 		};
 
@@ -593,7 +600,7 @@ void ATomatoPlant::RebuildPlant()
 		for (int32 J = 0; J < Pairs; ++J)
 		{
 			const double S = Cfg.PetioleFraction + J * Step;
-			const double Fraction = Pairs > 1 ? FMath::Lerp(0.6, 0.95, double(J) / (Pairs - 1)) : 0.8;
+			const double Fraction = Pairs > 1 ? FMath::Lerp(0.7, 1.0, double(J) / (Pairs - 1)) : 0.85;
 			for (const double Sign : {1.0, -1.0})
 			{
 				const double LengthMm = Terminal * Fraction * Random.FRandRange(0.9f, 1.1f);

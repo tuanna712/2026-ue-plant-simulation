@@ -75,3 +75,4 @@ def test_schedule_matches_leaf_registry(schedule):
     for day in range(3):
         for lesion in schedule.day_state(day).lesions:
             assert registry[lesion.leaf_id].plant_id == lesion.plant_id
+            assert registry[lesion.leaf_id].contains(lesion.uv), f"lesion {lesion.lesion_id} is off its leaflet's outline"

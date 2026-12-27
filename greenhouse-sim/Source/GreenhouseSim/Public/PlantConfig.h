@@ -48,7 +48,7 @@ class GREENHOUSESIM_API UPlantConfig : public UPrimaryDataAsset
 public:
 	/** Compound leaves on the plant (old ones are removed below the lowest). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant", meta = (ClampMin = "1", ClampMax = "40"))
-	int32 LeafCount = 16;
+	int32 LeafCount = 19;
 
 	/** Height of the lowest leaf above the ground. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant", meta = (ClampMin = "0"))
@@ -78,7 +78,7 @@ public:
 
 	/** Length of a mature compound leaf (petiole and rachis). Young leaves at the head are shorter. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaf", meta = (ClampMin = "1"))
-	float LeafLengthCm = 42.f;
+	float LeafLengthCm = 50.f;
 
 	/** Size of the youngest (top) leaf relative to a mature one. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaf", meta = (ClampMin = "0.05", ClampMax = "1"))
@@ -90,14 +90,14 @@ public:
 
 	/** Leaflet pairs per leaf, picked per leaf in this range. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaf", meta = (ClampMin = "1"))
-	int32 LeafletPairsMin = 3;
+	int32 LeafletPairsMin = 4;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaf", meta = (ClampMin = "1"))
-	int32 LeafletPairsMax = 4;
+	int32 LeafletPairsMax = 5;
 
 	/** Chance of a pair of small intercalary leaflets in each gap between leaflet pairs. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaf", meta = (ClampMin = "0", ClampMax = "1"))
-	float IntercalaryChance = 0.6f;
+	float IntercalaryChance = 0.7f;
 
 	/** Angle of a leaf above horizontal where it leaves the stem: young (top) and old (bottom) leaves. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaf")
@@ -116,12 +116,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaf", meta = (ClampMin = "0.05"))
 	float RachisDiameterCm = 0.45f;
 
-	/** Terminal leaflet of a mature leaf; lateral leaflets grow from 60 % (nearest the stem) to 95 % of it. */
+	/** Terminal leaflet of a mature leaf; lateral leaflets grow from 70 % (nearest the stem) to 100 % of it.
+	 * Greenhouse leaves are leafy: the leaflets hide most of the rachis (B1b.9, reference photo). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaflet", meta = (ClampMin = "5"))
-	float TerminalLeafletLengthMm = 100.f;
+	float TerminalLeafletLengthMm = 160.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaflet", meta = (ClampMin = "0.05", ClampMax = "1"))
-	float IntercalaryScale = 0.25f;
+	float IntercalaryScale = 0.3f;
 
 	/** Angle between a lateral leaflet and the rachis. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leaflet", meta = (ClampMin = "0", ClampMax = "90"))
@@ -146,7 +147,7 @@ public:
 	int32 FruitsPerTrussMax = 7;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fruit", meta = (ClampMin = "0.1"))
-	float FruitDiameterCm = 5.f;
+	float FruitDiameterCm = 6.5f;
 
 	/** Layout seed; each plant adds its PlantId so the plants differ. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant")

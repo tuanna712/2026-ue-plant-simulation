@@ -3,7 +3,7 @@
     uv run python tools/make_side_by_side.py
     uv run python tools/make_side_by_side.py --photo other.jpg --sim ../greenhouse-sim/Saved/CameraRigCheck/Seed4/rgb.png
 
-The sim frame defaults to the LevelView test's capture (run the Unreal tests with Metal first). The photo is
+The sim frame defaults to the ReferenceView test capture (the photo viewpoint) (run the Unreal tests with Metal first). The photo is
 centre-cropped to the sim frame's aspect ratio and scaled to its height, so both show the same field of view if the
 photo was taken with a similar lens (the D435 colour camera: about 69 degrees horizontal). Each half gets a label.
 """
@@ -17,7 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_SIM = ROOT / "greenhouse-sim" / "Saved" / "CameraRigCheck" / "Level" / "rgb.png"
+DEFAULT_SIM = ROOT / "greenhouse-sim" / "Saved" / "CameraRigCheck" / "Reference" / "rgb.png"
 DEFAULT_PHOTO = ROOT / "greenhouse-edge" / "data" / "reference" / "row_01.png"
 DEFAULT_OUT = ROOT / "greenhouse-edge" / "runs" / "side_by_side.png"
 GAP_PX = 8

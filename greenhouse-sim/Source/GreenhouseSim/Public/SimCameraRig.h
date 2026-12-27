@@ -73,9 +73,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "100", ClampMax = "65535"))
 	double MaxDepthMm = 10000.0;
 
-	/** Fixed exposure for the RGB image (EV100), so frames do not drift with auto exposure. */
+	/** Fixed exposure for the RGB image (EV100), so frames do not drift with auto exposure. 0 since B1b.9 (a stop
+	 * brighter than 1): the greenhouse's diffusing glass made the canopy look underexposed next to the reference photo. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
-	float ExposureEv100 = 1.0f;
+	float ExposureEv100 = 0.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	FDepthNoiseSettings DepthNoise;

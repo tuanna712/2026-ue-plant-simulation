@@ -6,9 +6,12 @@ Run headless (from the repo root):
 then make_greenhouse_row.py, which builds the greenhouse with them.
 
 - /Game/GreenhouseSim/Core/M_Surface: opaque, parameters Color, Roughness, Metallic.
-- MI_GroundFilm (white woven floor film), MI_StoneWool (slabs), MI_Gutter (white coated steel),
+- MI_GroundFilm (grey-beige woven ground cloth, as in data/reference/row_01.png), MI_Substrate (dark coir slabs), MI_Gutter (white coated
+  steel), MI_DripLine (black drip tubes),
   MI_HeatingPipe (galvanized pipe rail), MI_Steel (posts, trusses, wires).
-- M_Glass: translucent, clear roof glass (make_greenhouse_row.py turns off the roof shadows).
+- M_Glass: diffusing greenhouse glass for the roof and walls. Unlit translucent white that glows by DiffuseGlow:
+  scattered daylight seen through it, so gaps in the canopy show bright white as in the reference photo, not blue
+  sky. make_greenhouse_row.py turns off its shadows.
 Exits non-zero (in the commandlet) if a check fails.
 """
 
@@ -17,13 +20,16 @@ import unreal
 CORE = "/Game/GreenhouseSim/Core"
 # name: (linear colour, roughness, metallic)
 SURFACES = {
-    "MI_GroundFilm": ((0.70, 0.70, 0.68), 0.75, 0.0),
-    "MI_StoneWool": ((0.42, 0.33, 0.16), 0.95, 0.0),
-    "MI_Gutter": ((0.62, 0.63, 0.62), 0.45, 0.0),
+    "MI_GroundFilm": ((0.30, 0.28, 0.24), 0.9, 0.0),
+    "MI_Substrate": ((0.07, 0.05, 0.035), 0.95, 0.0),
+    "MI_Gutter": ((0.72, 0.73, 0.72), 0.45, 0.0),
+    "MI_DripLine": ((0.02, 0.02, 0.02), 0.5, 0.0),
     "MI_HeatingPipe": ((0.55, 0.56, 0.57), 0.35, 1.0),
     "MI_Steel": ((0.50, 0.51, 0.52), 0.45, 1.0),
 }
-GLASS_OPACITY = 0.08
+RETIRED = ["MI_StoneWool"]  # before B1b.9: tan stone wool; the reference photo shows dark coir in a white trough
+GLASS_OPACITY = 0.85
+GLASS_GLOW = 1.25  # emissive: about white at the camera's fixed exposure (EV100 0)
 
 assets = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -97,12 +103,16 @@ def build_instances(surface):
 def build_glass():
     material = new_asset("M_Glass", unreal.Material, unreal.MaterialFactoryNew())
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     material.set_editor_property("two_sided", True)
-    material.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
-    color = expr(material, unreal.MaterialExpressionConstant3Vector, -500, -150, constant=unreal.LinearColor(0.85, 0.9, 0.9, 1.0))
-    output(material, color, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    output(material, expr(material, unreal.MaterialExpressionConstant, -500, 0, r=GLASS_OPACITY), "", unreal.MaterialProperty.MP_OPACITY)
-    output(material, expr(material, unreal.MaterialExpressionConstant, -500, 100, r=0.05), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    tint = expr(material, unreal.MaterialExpressionVectorParameter, -700, -150, parameter_name="GlassTint",
+                default_value=unreal.LinearColor(0.95, 0.97, 1.0, 1.0))
+    glow = expr(material, unreal.MaterialExpressionScalarParameter, -700, 50, parameter_name="DiffuseGlow", default_value=GLASS_GLOW)
+    emissive = expr(material, unreal.MaterialExpressionMultiply, -400, -50)
+    if not (mel.connect_material_expressions(tint, "", emissive, "A") and mel.connect_material_expressions(glow, "", emissive, "B")):
+        fail("could not wire M_Glass")
+    output(material, emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    output(material, expr(material, unreal.MaterialExpressionConstant, -400, 150, r=GLASS_OPACITY), "", unreal.MaterialProperty.MP_OPACITY)
     compile_and_save(material)
     log(f"built {CORE}/M_Glass")
 
@@ -110,6 +120,10 @@ def build_glass():
 def main():
     build_instances(build_surface())
     build_glass()
+    for name in RETIRED:
+        if assets.does_asset_exist(f"{CORE}/{name}"):
+            assets.delete_asset(f"{CORE}/{name}")
+            log(f"removed {CORE}/{name}")
 
 
 main()

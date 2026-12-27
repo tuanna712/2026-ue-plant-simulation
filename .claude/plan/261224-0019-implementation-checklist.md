@@ -605,6 +605,18 @@ Plan and reasons: [261224-2109-realistic-tomato-plant-plan.md](261224-2109-reali
   5. Gutter: raised white gutter with dark slabs and black drip lines.
   6. A comparison view from the photo's viewpoint (about 1.2–1.5 m from the row); the robot camera pose stays at 85 cm.
   Tests: existing limits still hold (`LevelView` over 5 seeds, probe, capture under about 100 ms); frame rate measured after each change; `make_side_by_side.py` image shown to the user after each of items 1–3 and at the end.
+  - First pass, 2026-12-27 (waiting for the user's verdict on the side-by-side):
+    - Comparison view: new Metal test `Camera.ReferenceView` saves `Saved/CameraRigCheck/Reference` (and a truss close-up in `Closeup`). The photo's own scale sets the pose: the gutter wall is about 1.6 fruit diameters (about 11 cm), so the camera sits about 1.8 m from the gutter, 50 cm up, at (0, −195, 50). The aisle-side posts moved to y = −300 to make room.
+    - Canopy: 19 leaves instead of 16, 50 cm instead of 42; terminal leaflet 16 cm instead of 10; laterals at 70–100 % of it; 4–5 pairs; intercalary chance 0.7, scale 0.3. Leaflets hang more (tilt 10–25° + 25° × age) and face two thirds along the rachis' up. About 300 leaflets a plant (cap 400). Leaflet pixels in the robot view: 43 %, up from 11 %.
+    - Light: `M_Glass` is now diffusing glass: unlit translucent white, glow 1.25, opacity 0.85. It covers the roof plus a far wall and two end walls. Sun 4 lux with a 3° disc; sky light 2.5. A shadowless `WallFill` light (1.5 lux, across the aisle) stands in for light scattered by the walls, which the sky light does not bring into a dense canopy. Exposure EV100 1 → 0. `LeafTint` (1.3, 1.0, 0.8) on `M_Leaf`. Floor grey-beige.
+    - Shadows: `r.Shadow.Virtual.SMRT.RayCountDirectional=16` (from 7). Soft-shadow dither had speckled fruit and leaves with dark bands; the repeat-capture difference fell from 2.9 to 1.9.
+    - Fruit: 6.5 cm instead of 5; four-stop ripening colour (green, breaker, orange-red, red); roughness 0.2.
+    - Stems: lighter green; the hair rim is halved.
+    - Gutter: a white trough (base and two 11 cm walls) holding dark coir slabs (`MI_Substrate` replaces `MI_StoneWool`) and two black drip lines.
+    - Leaf ids moved, so `lesion_schedule.json` now uses leaves 929, 501 and 901: the largest probed leaflets in view on plants 2 and 1. `test_schedule_matches_leaf_registry` now also checks that every lesion lies on its leaflet's outline.
+    - Test changes: the repeat-capture and same-seed limits are now relative (6 % of the mean luma), because engine noise scales with exposure. The one-pass stencil check uses an 8-leaf plant, since a default plant now has over 255 leaflets.
+    - Results: 50/50 Unreal tests headless and with Metal, 197 Python. Probe: 85 of 99 lesions in the ground truth (86 %). Capture about 80 ms. 300 frames on seed 4: 0 resends, about 9.2 fps.
+    - Still different from the photo: the leaflet outlines are smooth ovals (the photo's are lobed and serrated); the top of the canopy is a little airier; the pipe rail shows in the sim's foreground (the photo's aisle is bare). Brightness now varies little between seeds (luma 92–94), because diffuse light dominates.
 - [ ] **Step B1b.10:** Checks: all Unreal and Python tests pass (headless and Metal); `LevelFrame` probe lesions found (≥ 70 %); capture under about 100 ms; 300-frame run with the oracle, 0 resends; side-by-side image (sim frame next to a reference photo from the same viewpoint) accepted by the user. Commit.
   - Measured 2026-12-27, on the B1b.8 commit:
     - tests: 49/49 Unreal (headless, twice with Metal, and after the post-commit rebuild), 197 Python;

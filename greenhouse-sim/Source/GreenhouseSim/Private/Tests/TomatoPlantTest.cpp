@@ -313,9 +313,9 @@ bool FPlantStencilBytesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("out of range is 0"), UPlantIdentityComponent::StencilByte(65536, 0) + UPlantIdentityComponent::StencilByte(0, 1), 0);
 
 	FTestWorld TestWorld;
-	ATomatoPlant* Low = TestWorld.SpawnPlant(0); // ids 1..N, all under 256
+	ATomatoPlant* Low = TestWorld.SpawnPlant(0); // ids from 1
 	ATomatoPlant* High = TestWorld.SpawnPlant(1, FVector(50, 0, 0)); // ids from 401 (0x191); 512 (0x200) is leaflet 111
-	if (!TestTrue(TEXT("plant 1 has a leaflet with id 512"), High->Leaflets.Num() > 111 && Low->Leaflets.Num() <= 255))
+	if (!TestTrue(TEXT("plant 1 has a leaflet with id 512"), High->Leaflets.Num() > 111 && Low->Leaflets.Num() > 0))
 	{
 		return false;
 	}
