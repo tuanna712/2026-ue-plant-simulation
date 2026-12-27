@@ -100,6 +100,32 @@ public:
 	UPROPERTY()
 	TArray<FLeafletPlacement> Placements;
 
+	/** Background plant (greenhouse surroundings, B1b.8): no leaf ids, no custom depth, not in the leaf registry or
+	 * the lesion manager. It blocks visibility traces only, so it hides id leaflets from the ground truth as it does
+	 * on screen. All leaflets are merged into one coarse mesh (Canopy), one section per outline. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant")
+	bool bBackground = false;
+
+	/** All leaflets of a background plant. Null on an id plant. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Plant")
+	TObjectPtr<UProceduralMeshComponent> Canopy;
+
+	/** Per-run variation (AGreenhouseScene): rachis droop is scaled by DroopScale; ShadeOffset is added to every
+	 * leaflet's brightness and YouthOffset to its youth. 1, 0, 0 = as configured. Applied on the next rebuild. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant|Variation", meta = (ClampMin = "0.2", ClampMax = "3"))
+	float DroopScale = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant|Variation", meta = (ClampMin = "-0.5", ClampMax = "0.5"))
+	float ShadeOffset = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Plant|Variation", meta = (ClampMin = "-1", ClampMax = "1"))
+	float YouthOffset = 0.f;
+
+	/** Outline points a background leaflet keeps (about 40 triangles a side instead of about 400). */
+	static constexpr int32 BackgroundOutlinePoints = 16;
+	/** Background leaflets: spacing of the vertices between midrib and edge (leaflets with ids: 8 mm). */
+	static constexpr double BackgroundSpacingMm = 30.0;
+
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Plant")
 	int32 NumLeaves = 0;
 
@@ -115,6 +141,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Plant")
 	void RebuildPlant();
+
+	/** Re-applies ShadeOffset and YouthOffset to the leaflets as built, without moving any geometry. */
+	UFUNCTION(BlueprintCallable, Category = "Plant")
+	void ApplyShade();
 
 	const UPlantConfig& GetConfig() const;
 
@@ -157,6 +187,7 @@ public:
 
 private:
 	void ClearParts();
+	void ShadeLeaflet(UPrimitiveComponent* Leaflet, const FLeafletPlacement& Placement) const;
 
 	/** Leaflet meshes, rebuilt from Placements on demand (not saved). */
 	mutable TArray<TSharedPtr<FLeafletMeshData>> MeshCache;

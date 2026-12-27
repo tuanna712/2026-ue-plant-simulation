@@ -12,6 +12,7 @@ camera:
   depth_size: [848, 480]
   fps: 30            # nominal; lockstep ignores wall time
   depth_noise: true
+  rgb_noise: true    # sensor noise + lens softness (ASimCameraRig.RgbNoise; start the sim with -NoRgbNoise to match false)
 detector:
   backend: oracle    # oracle | onnx_cpu | onnx_remote | tensorrt
   model: models/dfine_n_640.onnx
@@ -34,6 +35,7 @@ data:                    # git-ignored, relative to greenhouse-edge/
   detector_onnx: models/dfine_n_640.onnx
 scene:
   plants: 5
+  seed: 0            # per-run scene variation; start the sim with -SceneSeed=N to match (0 = level as built)
 lesion_schedule: config/lesion_schedule.json   # fixed replay (--replay)
 disease_settings: config/disease_settings.yaml
 leaf_registry: config/leaf_ids.json

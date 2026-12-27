@@ -7,6 +7,8 @@
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
@@ -59,6 +61,15 @@ ASimCameraRig::ASimCameraRig()
 	// Post-process materials are only applied to views with a view state (UMaterialInterface::OverrideBlendableSettings).
 	StencilCapture->bAlwaysPersistRenderingState = true;
 	StencilCapture->ShowFlags.SetAntiAliasing(false); // ids must not blend at edges
+}
+
+void ASimCameraRig::BeginPlay()
+{
+	Super::BeginPlay();
+	if (FParse::Param(FCommandLine::Get(), TEXT("NoRgbNoise")))
+	{
+		RgbNoise.bEnabled = false;
+	}
 }
 
 void ASimCameraRig::OnConstruction(const FTransform& Transform)
@@ -250,6 +261,7 @@ FSimCapture ASimCameraRig::CaptureFrame(int32 FrameId)
 	Out.RgbK = GetIntrinsics();
 	Out.DepthK = Out.RgbK;
 	FDepthNoise::Apply(DepthNoise, Out.DepthK, FrameId, Out.DepthMm);
+	FRgbNoise::Apply(RgbNoise, Out.RgbK.Width, Out.RgbK.Height, FrameId, Out.Rgb);
 	Out.UnrealPose = RgbCapture->GetComponentTransform();
 	Out.OpticalPose = SimFrame::UnrealCameraToRosOptical(Out.UnrealPose);
 	Out.CaptureMs = (FPlatformTime::Seconds() - Start) * 1000.0;

@@ -31,6 +31,10 @@ bool ULeafRegistryLibrary::BuildLeafRegistry(const UWorld* World, TArray<FLeafRe
 	TMap<int32, FString> PlantIds;
 	for (TActorIterator<ATomatoPlant> It(World); It; ++It)
 	{
+		if (It->bBackground)
+		{
+			continue; // surroundings: no leaf ids
+		}
 		const int32 PlantId = It->GetPlantId();
 		if (const FString* Existing = PlantIds.Find(PlantId))
 		{

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "DepthNoise.h"
+#include "RgbNoise.h"
 #include "GameFramework/Actor.h"
 #include "SimFrame.h"
 #include "SimCameraRig.generated.h"
@@ -79,6 +80,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	FDepthNoiseSettings DepthNoise;
 
+	/** Sensor noise and lens softness on the RGB image (B1b.8). -NoRgbNoise on the command line turns it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	FRgbNoiseSettings RgbNoise;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Stencil")
 	bool bCaptureStencil = true;
 
@@ -101,6 +106,7 @@ public:
 	static void DepthCmToMm(const TArray<FLinearColor>& DepthCm, double MaxDepthMm, TArray<uint16>& OutDepthMm);
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
 
 private:
 	void ApplySettings();

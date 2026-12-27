@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B1b.8 (greenhouse surroundings and per-run variation), then B1b.9 (final checks), then B6. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** B1b.9 (final checks and the side-by-side image), then B6. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -49,6 +49,7 @@
 | 2026-12-24 | B3 lighting | Dark leaflet undersides fixed: `FloorBounce` light (2 lux, no shadows) and Two Sided Foliage `M_Leaf`; `LevelView` checks leaflet brightness and repeatability. Runtime `r.DynamicGlobalIlluminationMethod` switch hangs the game at frame 1 (do not use). |
 | 2026-12-24 | B5.1–B5.3 | Protocol golden files (9, every type) shared by Python and C++; static libzmq 4.3.5 built from source (Homebrew's needs libsodium and macOS 26); own msgpack subset and zmq C API because cppzmq/msgpack-cxx need exceptions; `ProtocolCodec` re-encodes every golden file byte for byte. 25 automation tests (Metal and headless), 170 Python tests pass. |
 | 2026-12-24 | B5.4–B5.7 | Link (`FSimBridgeLink`, receive thread), `USimBridgeSettings` in Project Settings, `FSimLockstep` + `USimLockstepSubsystem` (fixed 30 Hz step from the first day_state, resend on timeout), `ASimDebugHUD` overlay (C++ HUD, not a widget blueprint). Headless end-to-end with `oracle_edge`: 300 frames, ~23 frames/s, recovers from an edge `kill -9`. Surprises: unquoted `//` in an ini value is a comment; ground truth at the B3 camera pose sees no seeded lesion until day 9 (tiny or hidden, confirmed by traces matching depth); `FloorBounce` light needed a lower `ForwardShadingPriority`. Unity-build clashes in tests fixed (`FinishCompiling` shared in `SimTestWorld.h`). 32 automation tests (Metal and headless), 170 Python tests pass. B5.8 left for a teammate. |
+| 2026-12-27 | B1b.8 | Greenhouse around the id row: 65 background plants without ids (one coarse canopy mesh each), gutters with stone wool slabs, pipe rail, white ground film, crop wires, posts, trusses, glass roof (`make_greenhouse_assets.py`, `make_greenhouse_row.py`). `AGreenhouseScene` varies sun, cloudiness, plant colour, age, placement and background droop per run (`-SceneSeed=N`). RGB sensor noise and lens softness (`-NoRgbNoise` turns it off). 49/49 Unreal tests headless and twice with Metal, 194 Python; end to end 100 frames on seed 4, 0 resends; about 8.7 fps (was 14) |
 | 2026-12-27 | B1b.7 | Plant materials: 12 textured leaflet instances of a one-sided `M_Leaf` (front/back by vertex colour, normal map, per-leaflet shade and youth from custom primitive data), `M_Stem`, `M_Fruit`; `LevelView` underside limit 35 → 25 for the darker textured green; 43/43 Unreal tests headless and twice with Metal, 194 Python; end to end 100 frames, 0 resends |
 | 2026-12-26 | B1b.6 | Edge reads `mm_per_u`, `mm_per_v` and outlines; lesions are seeded (5 mm from the edge) and spread only on leaf tissue, distances in mm per axis; old registries fail with a re-export hint; 194 Python tests; end to end 200 frames, 0 resends: 33 lesions, all inside their outline, 6 seen and sprayed |
 | 2026-12-26 | B1b.5 | Realistic plant structure: zigzag stem, 16 spiral compound leaves with drooping rachises, lateral, intercalary and terminal leaflets from the generated outlines, fruit trusses, string; leaf id stride 400 (972 leaflets in the level); stencil material switched to a hard depth step (stalks touching leaflets gave fractional ids); 42/42 Unreal tests headless and twice with Metal, 184 Python; end to end 100 + 60 frames with 0 resends, about 14 frames/s at 1280 × 720 (was 27 with the box plant) |
@@ -576,7 +577,26 @@ Plan and reasons: [261224-2109-realistic-tomato-plant-plan.md](261224-2109-reali
   - `M_Stem`: green with a pale Fresnel rim for the hairs, roughness 0.8. `M_Fruit`: `Color` parameter (ripeness tint per fruit), roughness 0.3.
   - `LevelView`: leaflet luma p10 33, median 64, p90 85 (flat colour before: 40 / 75 / 116). The underside limit was lowered from 35 to 25; unlit undersides gave p10 0, median 15.
   - Tests: new `GreenhouseSim.Plants.Materials` (outline material on both sections, side colours, tangents along +u with flipped back, young head / old bottom, brightness range, `DA_PlantConfig` wired to all materials).
-- [ ] **Step B1b.8:** Greenhouse surroundings and variation (plan 3.4): background rows of instanced plants (no ids), gutter with stone wool slabs, heating pipes, white ground film, strings, glass roof with daylight; seeded per run: sun angle and cloudiness, leaf colour, age and droop, plant placement; switchable RGB sensor noise and lens softness. Tests: same seed gives the same frame; ground truth and stencil still ignore background plants; `LevelView` limits hold over 5 seeds.
+- [x] **Step B1b.8:** Greenhouse surroundings and variation (plan 3.4): background rows of instanced plants (no ids), gutter with stone wool slabs, heating pipes, white ground film, strings, glass roof with daylight; seeded per run: sun angle and cloudiness, leaf colour, age and droop, plant placement; switchable RGB sensor noise and lens softness. Tests: same seed gives the same frame; ground truth and stencil still ignore background plants; `LevelView` limits hold over 5 seeds.
+  - Built as: `make_greenhouse_assets.py` builds `Core/M_Surface` with `MI_GroundFilm`, `MI_StoneWool`, `MI_Gutter`, `MI_HeatingPipe`, `MI_Steel`, and a translucent `Core/M_Glass`. `make_greenhouse_row.py` adds:
+    - a 20 × 12 m floor with the ground film; it casts no shadow, because a shadow caster that large overflowed the virtual shadow map queue;
+    - a gutter and 1 m slabs under each of the 4 rows (y = 0, 60, 220, 280 cm), and a crop wire at 3.5 m;
+    - two heating pipes (5.1 cm) in each aisle (y = −85 and 140), 55 cm apart;
+    - posts, trusses, eaves and two shadowless glass roof panes (eaves 4.5 m, ridge 5.2 m).
+  - Background plants: `ATomatoPlant::bBackground`, with plant ids from 1000. The id row continues past the 5 id plants, and 3 more rows stand behind. Each plant is one `Canopy` mesh with a section per leaflet material and coarse leaflets (16 outline points, 30 mm spacing): about 23,500 triangles a plant, against about 60,000 at first. They have no identity leaflets, no custom depth and no registry entry. They block visibility traces only, so they hide id leaflets from the ground truth as they do on screen.
+  - `AGreenhouseScene` (placed by the row script): seed 0 is the level as built; any other seed is hashed, then draws:
+    - sun elevation 25–65° at any yaw, and cloudiness 0–1 (sun × (1 − 0.6c), sky × (1 + 3c), bounce × (1 − 0.3c), softer shadows);
+    - per plant: shade ±0.06, youth ±0.1, ±3 cm placement and ±20° yaw;
+    - droop ×(1 ± 0.15) on background plants only.
+    Plants with ids only move as a whole and change colour (`ApplyShade`, no rebuild), so `leaf_ids.json` stays exact. The sky gain stands in for the D435's auto exposure: overcast frames are flatter, not much darker. The sun is now movable.
+  - RGB noise (`FRgbNoise`, `ASimCameraRig::RgbNoise`): lens blur σ 0.6 px, then read noise 1.5 plus shot noise (variance 0.04 per value), from a fixed normal table with one stream per row. It costs about 8–11 ms a frame at 848 × 480.
+  - Tests:
+    - `Camera.RgbNoiseSigma`, `RgbNoiseSwitchAndSeed` and `RgbNoiseLensBlur`;
+    - `Scene.SameSeedSameScene` and `ShadeKeepsGeometry` (registry unchanged);
+    - `Plants.Background` (no ids, canopy, visibility-only collision, not in the registry);
+    - `LevelView` now checks seeds 1–5. Each must pass the brightness limits (overcast seed 3: luma 46, p10 31), and every stencil id must be a registry leaf id. Seed 3 again gives the same stencil and depth, and RGB within 4.
+  - Changed limit: the repeat-capture RGB limit went from 2 to 4, now with stencil and depth required to match exactly. Lumen noise grew with the white floor from 1.6 to about 2.9 mean |diff|, about the size of the sensor noise.
+  - Open: about 8.7 fps end to end at 1280 × 720 (14 before; capture about 80–90 ms). The virtual shadow map warns once at start-up. Sky still shows past the last row; more rows would cost frame time.
 - [ ] **Step B1b.9:** Checks: all Unreal and Python tests pass (headless and Metal); `LevelFrame` probe lesions found (≥ 70 %); capture under about 100 ms; 300-frame run with the oracle, 0 resends; side-by-side image (sim frame next to a reference photo from the same viewpoint) accepted by the user. Commit.
 
 ### Task B6: Arm and spray

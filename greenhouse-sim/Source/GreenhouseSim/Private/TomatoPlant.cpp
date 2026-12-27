@@ -141,6 +141,73 @@ namespace
 		return FQuat(Dir.GetSafeNormal(), FMath::DegreesToRadians(RollDeg)) * Facing;
 	}
 
+	/** The outline with about Points points (tip and base kept), for background leaflets. */
+	FLeafletShape CoarseShape(const FLeafletShape& Shape, int32 Points)
+	{
+		const int32 N = Shape.Outline.Num();
+		if (N <= Points)
+		{
+			return Shape;
+		}
+		int32 Tip = 0, Base = 0;
+		for (int32 I = 1; I < N; ++I)
+		{
+			Tip = Shape.Outline[I].Y < Shape.Outline[Tip].Y ? I : Tip;
+			Base = Shape.Outline[I].Y > Shape.Outline[Base].Y ? I : Base;
+		}
+		const int32 Step = FMath::DivideAndRoundUp(N, Points);
+		FLeafletShape Out = Shape;
+		Out.Outline.Reset();
+		for (int32 I = 0; I < N; ++I)
+		{
+			if (I % Step == 0 || I == Tip || I == Base)
+			{
+				Out.Outline.Add(Shape.Outline[I]);
+			}
+		}
+		return Out;
+	}
+
+	/** Leaflets of a background plant that share a material, in actor space. */
+	struct FCanopySection
+	{
+		TArray<FVector> Vertices;
+		TArray<FVector> Normals;
+		TArray<FVector2D> UVs;
+		TArray<FColor> Colors;
+		TArray<FProcMeshTangent> Tangents;
+		TArray<int32> Triangles;
+
+		void Append(const FTransform& Xf, const TArray<FVector>& V, const TArray<FVector>& N, const TArray<FVector2D>& Uv,
+			const TArray<FProcMeshTangent>& T, const TArray<int32>& Tri, const FColor& Color)
+		{
+			const int32 First = Vertices.Num();
+			for (int32 I = 0; I < V.Num(); ++I)
+			{
+				Vertices.Add(Xf.TransformPosition(V[I]));
+				Normals.Add(Xf.TransformVectorNoScale(N[I]));
+				UVs.Add(Uv[I]);
+				Colors.Add(Color);
+				FProcMeshTangent Tangent = T.IsValidIndex(I) ? T[I] : FProcMeshTangent();
+				Tangent.TangentX = Xf.TransformVectorNoScale(Tangent.TangentX);
+				Tangents.Add(Tangent);
+			}
+			for (const int32 Index : Tri)
+			{
+				Triangles.Add(First + Index);
+			}
+		}
+	};
+
+	/** Background plants still hide leaflets on screen, so they block the ground-truth (visibility) traces, and
+	 * nothing else: no physics, no other queries. */
+	void BlockVisibilityOnly(UPrimitiveComponent* Component)
+	{
+		Component->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Component->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Component->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	}
+
 	UStaticMeshComponent* AddPart(ATomatoPlant* Plant, const FString& Name, UStaticMesh* Mesh, UMaterialInterface* Material,
 		const FVector& Location, const FQuat& Rotation, const FVector& Scale)
 	{
@@ -153,6 +220,10 @@ namespace
 		// Queries only: anything drawn in front of a leaflet must also block the ground-truth traces.
 		Part->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		Part->SetCollisionResponseToAllChannels(ECR_Block);
+		if (Plant->bBackground)
+		{
+			BlockVisibilityOnly(Part);
+		}
 		Part->SetRelativeTransform(FTransform(Rotation, Location, Scale));
 		Part->RegisterComponent();
 		Plant->Parts.Add(Part);
@@ -219,6 +290,8 @@ void ATomatoPlant::ClearParts()
 		Retire(Part);
 	}
 	Parts.Reset();
+	Retire(Canopy);
+	Canopy = nullptr;
 	Placements.Reset();
 	MeshCache.Reset();
 	NumLeaves = 0;
@@ -269,6 +342,33 @@ const FLeafletMeshData* ATomatoPlant::LeafletMesh(int32 Index) const
 		MeshCache[Index] = MakeShared<FLeafletMeshData>(FLeafletMesh::Build(LeafletShape(P.OutlineIndex, P.LengthMm), P.Bend(), P.Seed));
 	}
 	return MeshCache[Index].Get();
+}
+
+void ATomatoPlant::ShadeLeaflet(UPrimitiveComponent* Leaflet, const FLeafletPlacement& Placement) const
+{
+	const int32 LeafCount = FMath::Max(1, GetConfig().LeafCount);
+	FRandomStream Shade(Placement.Seed ^ 0x2545F491);
+	const double LeafAge = LeafCount > 1 ? double(LeafCount - 1 - Placement.LeafIndex) / (LeafCount - 1) : 1.0;
+	const double Brightness = Shade.FRandRange(-0.08f, 0.08f) - 0.12 * FMath::Max(0.0, LeafAge - 0.7) / 0.3 + ShadeOffset;
+	const double Youth = FMath::Clamp(1.0 - LeafAge * 4.0 + YouthOffset, 0.0, 1.0);
+	Leaflet->SetCustomPrimitiveDataFloat(LeafletBrightnessData, float(Brightness));
+	Leaflet->SetCustomPrimitiveDataFloat(LeafletYouthData, float(Youth));
+}
+
+void ATomatoPlant::ApplyShade()
+{
+	for (int32 I = 0; I < Leaflets.Num() && I < Placements.Num(); ++I)
+	{
+		if (Leaflets[I])
+		{
+			ShadeLeaflet(Leaflets[I], Placements[I]);
+		}
+	}
+	if (Canopy)
+	{
+		Canopy->SetCustomPrimitiveDataFloat(LeafletBrightnessData, ShadeOffset);
+		Canopy->SetCustomPrimitiveDataFloat(LeafletYouthData, FMath::Clamp(YouthOffset, 0.f, 1.f));
+	}
 }
 
 void ATomatoPlant::RebuildPlant()
@@ -322,8 +422,43 @@ void ATomatoPlant::RebuildPlant()
 		return OutlineMaterials.IsEmpty() ? LeafMaterial : OutlineMaterials[((OutlineIndex % OutlineMaterials.Num()) + OutlineMaterials.Num()) % OutlineMaterials.Num()];
 	};
 
+	// Background plant: leaflets go into one section per outline, coarse, without collision.
+	TArray<FCanopySection> CanopySections;
+	CanopySections.SetNum(FMath::Max(1, OutlineMaterials.Num()));
+	auto AddBackgroundLeaflet = [&](const FLeafletPlacement& Placement, const FTransform& Xf)
+	{
+		const FLeafletMeshData Mesh = FLeafletMesh::Build(CoarseShape(LeafletShape(Placement.OutlineIndex, Placement.LengthMm), BackgroundOutlinePoints),
+			Placement.Bend(), Placement.Seed, BackgroundSpacingMm);
+		TArray<FVector> UnusedNormals, BackNormals;
+		TArray<FProcMeshTangent> Tangents;
+		UKismetProceduralMeshLibrary::CalculateTangentsForMesh(Mesh.Vertices, Mesh.Triangles, Mesh.UVs, UnusedNormals, Tangents);
+		TArray<FProcMeshTangent> BackTangents = Tangents;
+		for (FProcMeshTangent& Tangent : BackTangents)
+		{
+			Tangent.bFlipTangentY = !Tangent.bFlipTangentY;
+		}
+		TArray<int32> BackTriangles;
+		for (int32 T = 0; T + 2 < Mesh.Triangles.Num(); T += 3)
+		{
+			BackTriangles.Append({Mesh.Triangles[T], Mesh.Triangles[T + 2], Mesh.Triangles[T + 1]});
+		}
+		for (const FVector& N : Mesh.Normals)
+		{
+			BackNormals.Add(-N);
+		}
+		const int32 Num = CanopySections.Num();
+		FCanopySection& Section = CanopySections[((Placement.OutlineIndex % Num) + Num) % Num];
+		Section.Append(Xf, Mesh.Vertices, Mesh.Normals, Mesh.UVs, Tangents, Mesh.Triangles, FColor::White);
+		Section.Append(Xf, Mesh.Vertices, BackNormals, Mesh.UVs, BackTangents, BackTriangles, FColor::Black);
+	};
+
 	auto AddLeaflet = [&](const FLeafletPlacement& Placement, const FVector& Base, const FQuat& Rotation)
 	{
+		if (bBackground)
+		{
+			AddBackgroundLeaflet(Placement, FTransform(Rotation, Base));
+			return;
+		}
 		if (Placements.Num() >= MaxLeaflets)
 		{
 			bCapped = true;
@@ -375,14 +510,7 @@ void ATomatoPlant::RebuildPlant()
 		Leaflet->SetMaterial(1, Material);
 		// Per-leaflet colour for M_Leaf (custom primitive data): 0 = brightness offset, 1 = youth (lighter, yellower
 		// green at the head). Drawn from the leaflet's own seed so the layout's random sequence is untouched.
-		{
-			FRandomStream Shade(Placement.Seed ^ 0x2545F491);
-			const double LeafAge = LeafCount > 1 ? double(LeafCount - 1 - Placement.LeafIndex) / (LeafCount - 1) : 1.0;
-			const double Brightness = Shade.FRandRange(-0.08f, 0.08f) - 0.12 * FMath::Max(0.0, LeafAge - 0.7) / 0.3;
-			const double Youth = FMath::Clamp(1.0 - LeafAge * 4.0, 0.0, 1.0);
-			Leaflet->SetCustomPrimitiveDataFloat(LeafletBrightnessData, float(Brightness));
-			Leaflet->SetCustomPrimitiveDataFloat(LeafletYouthData, float(Youth));
-		}
+		ShadeLeaflet(Leaflet, Placement);
 		Leaflet->SetCollisionProfileName(TEXT("BlockAll"));
 		Leaflet->SetRelativeLocationAndRotation(Base, Rotation);
 		Leaflet->RegisterComponent();
@@ -416,7 +544,7 @@ void ATomatoPlant::RebuildPlant()
 		const double Scale = FMath::Min(1.0, Cfg.YoungLeafScale + Age * 2.5) * Random.FRandRange(0.92f, 1.08f);
 		const double Length = Cfg.LeafLengthCm * Scale;
 		const double Rise = FMath::Lerp(Cfg.LeafRiseYoungDeg, Cfg.LeafRiseOldDeg, float(Age)) + Random.FRandRange(-5.f, 5.f);
-		const double Droop = FMath::Lerp(Cfg.RachisDroopYoungDeg, Cfg.RachisDroopOldDeg, float(Age)) + Random.FRandRange(-8.f, 8.f);
+		const double Droop = (FMath::Lerp(Cfg.RachisDroopYoungDeg, Cfg.RachisDroopOldDeg, float(Age)) + Random.FRandRange(-8.f, 8.f)) * DroopScale;
 		const FVector Out = FRotator(0, NodeYaw[I], 0).Vector();
 		const FVector StemAt = StemPoints[I + 1];
 
@@ -530,6 +658,29 @@ void ATomatoPlant::RebuildPlant()
 	Stem->ClearAllMeshSections();
 	Stem->CreateMeshSection(0, Wood.Vertices, Wood.Triangles, Wood.Normals, Wood.UVs, {}, {}, true);
 	Stem->SetMaterial(0, StemMaterial);
+	Stem->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	if (bBackground)
+	{
+		BlockVisibilityOnly(Stem);
+	}
+
+	if (bBackground)
+	{
+		Canopy = NewObject<UProceduralMeshComponent>(this, *FString::Printf(TEXT("Plant%02d_Canopy"), PlantId));
+		Canopy->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+		Canopy->SetupAttachment(Root);
+		Canopy->bUseComplexAsSimpleCollision = true;
+		BlockVisibilityOnly(Canopy);
+		for (int32 I = 0; I < CanopySections.Num(); ++I)
+		{
+			const FCanopySection& Section = CanopySections[I];
+			Canopy->CreateMeshSection(I, Section.Vertices, Section.Triangles, Section.Normals, Section.UVs, Section.Colors, Section.Tangents, true);
+			Canopy->SetMaterial(I, OutlineMaterial(I));
+		}
+		Canopy->SetCustomPrimitiveDataFloat(LeafletBrightnessData, ShadeOffset);
+		Canopy->SetCustomPrimitiveDataFloat(LeafletYouthData, FMath::Clamp(YouthOffset, 0.f, 1.f));
+		Canopy->RegisterComponent();
+	}
 
 	// Support string from the floor up past the head, beside the stem.
 	if (Cylinder)
@@ -539,7 +690,14 @@ void ATomatoPlant::RebuildPlant()
 			FVector(0.9, 0.0, Height / 2), FQuat::Identity, FVector(StringDiameterCm / 100.0, StringDiameterCm / 100.0, Height / 100.0));
 	}
 
-	Identity->AssignLeafIds(Created, Names, MaxLeaflets);
+	if (bBackground)
+	{
+		Identity->Leaflets.Reset(); // no leaf ids: never in the stencil, the registry or the lesion manager
+	}
+	else
+	{
+		Identity->AssignLeafIds(Created, Names, MaxLeaflets);
+	}
 }
 
 int32 ATomatoPlant::LeafletIndex(int32 LeafId) const

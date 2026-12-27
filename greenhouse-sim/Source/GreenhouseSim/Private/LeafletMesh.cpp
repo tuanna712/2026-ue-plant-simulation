@@ -196,7 +196,7 @@ bool FLeafletShape::ParseJson(const FString& Json, TArray<FLeafletShape>& OutSha
 	return true;
 }
 
-FLeafletMeshData FLeafletMesh::Build(const FLeafletShape& Shape, const FLeafletBend& Bend, int32 Seed)
+FLeafletMeshData FLeafletMesh::Build(const FLeafletShape& Shape, const FLeafletBend& Bend, int32 Seed, double SpacingMm)
 {
 	FLeafletMeshData M;
 	const double MmPerU = Shape.MmPerU();
@@ -248,7 +248,7 @@ FLeafletMeshData FLeafletMesh::Build(const FLeafletShape& Shape, const FLeafletB
 			{
 				continue;
 			}
-			const int32 Interior = (R % 2 == 0) ? FMath::Max(0, FMath::RoundToInt(Width / InteriorSpacingMm) - 1) : 0;
+			const int32 Interior = (R % 2 == 0) ? FMath::Max(0, FMath::RoundToInt(Width / FMath::Max(1.0, SpacingMm)) - 1) : 0;
 			for (int32 K = 1; K <= Interior + 1; ++K)
 			{
 				const double S = double(K) / (Interior + 1);

@@ -13,6 +13,7 @@
 #include "Components/MeshComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GreenhouseGameMode.h"
+#include "GreenhouseScene.h"
 #include "LeafRegistryLibrary.h"
 #include "LesionManager.h"
 #include "Misc/App.h"
@@ -461,6 +462,74 @@ bool FSimCameraStencilAbove255Test::RunTest(const FString& Parameters)
  * Run with -game (needs a renderer): captures through the D435Rig placed in the startup map (L_GreenhouseRow), checks
  * exposure, depth and stencil there, and writes Saved/CameraRigCheck/Level/{rgb,depth}.png. Skipped without the rig.
  */
+namespace
+{
+	struct FViewStats
+	{
+		double Luma = 0.0, SaturatedFraction = 0.0, LeafFraction = 0.0, P10 = 0.0, Median = 0.0, P90 = 0.0;
+	};
+
+	FViewStats MeasureView(const FSimCapture& Frame)
+	{
+		FViewStats Stats;
+		const int32 N = Frame.RgbK.Width * Frame.RgbK.Height;
+		TArray<double> LeafLuma;
+		int32 Saturated = 0;
+		for (int32 I = 0; I < N; ++I)
+		{
+			const uint8 R = Frame.Rgb[3 * I], G = Frame.Rgb[3 * I + 1], B = Frame.Rgb[3 * I + 2];
+			const double Y = 0.299 * R + 0.587 * G + 0.114 * B;
+			Saturated += (R == 255 || G == 255 || B == 255);
+			Stats.Luma += Y;
+			if (Frame.Stencil.IsValidIndex(I) && Frame.Stencil[I] > 0)
+			{
+				LeafLuma.Add(Y);
+			}
+		}
+		Stats.Luma /= FMath::Max(1, N);
+		Stats.SaturatedFraction = double(Saturated) / FMath::Max(1, N);
+		Stats.LeafFraction = double(LeafLuma.Num()) / FMath::Max(1, N);
+		LeafLuma.Sort();
+		auto Percentile = [&LeafLuma](double P) { return LeafLuma.Num() ? LeafLuma[FMath::Min(LeafLuma.Num() - 1, int32(P * LeafLuma.Num()))] : 0.0; };
+		Stats.P10 = Percentile(0.1);
+		Stats.Median = Percentile(0.5);
+		Stats.P90 = Percentile(0.9);
+		return Stats;
+	}
+
+	/** Stencil ids in the frame that are no registry leaf id (background plants must leave stencil 0). */
+	int32 UnknownStencilIds(const FSimCapture& Frame, const TSet<int32>& Known)
+	{
+		TSet<int32> Unknown;
+		for (uint16 Id : Frame.Stencil)
+		{
+			if (Id > 0 && !Known.Contains(Id))
+			{
+				Unknown.Add(Id);
+			}
+		}
+		return Unknown.Num();
+	}
+
+	double MeanAbsDiff(const TArray<uint8>& A, const TArray<uint8>& B, double& OutMax)
+	{
+		OutMax = 0.0;
+		if (A.Num() != B.Num() || A.IsEmpty())
+		{
+			OutMax = 255.0;
+			return 255.0;
+		}
+		double Sum = 0.0;
+		for (int32 I = 0; I < A.Num(); ++I)
+		{
+			const double D = FMath::Abs(int32(A[I]) - int32(B[I]));
+			OutMax = FMath::Max(OutMax, D);
+			Sum += D;
+		}
+		return Sum / A.Num();
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCameraLevelViewTest, "GreenhouseSim.Camera.LevelView", TestFlags)
 bool FSimCameraLevelViewTest::RunTest(const FString& Parameters)
 {
@@ -542,18 +611,95 @@ bool FSimCameraLevelViewTest::RunTest(const FString& Parameters)
 
 	// Repeatability: the same view captured again differs only by sensor-like noise (the engine adds per-frame
 	// noise and sub-pixel edge changes that are not worth chasing; ground truth and depth are deterministic).
-	const FSimCapture Again = Rig->CaptureFrame(3);
-	int32 MaxDiff = 0;
-	double MeanDiff = 0.0;
-	for (int32 I = 0; I < Frame.Rgb.Num(); ++I)
+	// The simulated RGB sensor noise is off here: it differs per frame on purpose. Engine noise grew with the
+	// greenhouse (B1b.8: Lumen bounce off the white floor film): mean |diff| 1.6 before, about 2.9 after, about the
+	// size of the simulated sensor noise. Stencil and depth must match exactly.
+	const bool bRgbNoise = Rig->RgbNoise.bEnabled;
+	Rig->RgbNoise.bEnabled = false;
+	const FSimCapture Clean = Rig->CaptureFrame(3);
+	const FSimCapture Again = Rig->CaptureFrame(4);
+	double MaxDiff = 0.0;
+	const double MeanDiff = MeanAbsDiff(Clean.Rgb, Again.Rgb, MaxDiff);
+	double LeafDiff = 0.0;
+	int32 LeafN = 0;
+	for (int32 I = 0; I < Clean.Stencil.Num() && 3 * I + 2 < Again.Rgb.Num(); ++I)
 	{
-		const int32 D = FMath::Abs(int32(Frame.Rgb[I]) - int32(Again.Rgb[I]));
-		MaxDiff = FMath::Max(MaxDiff, D);
-		MeanDiff += D;
+		if (Clean.Stencil[I] > 0)
+		{
+			for (int32 C = 0; C < 3; ++C)
+			{
+				LeafDiff += FMath::Abs(int32(Clean.Rgb[3 * I + C]) - int32(Again.Rgb[3 * I + C]));
+			}
+			LeafN += 3;
+		}
 	}
-	MeanDiff /= FMath::Max(1, Frame.Rgb.Num());
-	Note(*this, FString::Printf(TEXT("repeat capture: mean |diff| %.3f, max %d"), MeanDiff, MaxDiff));
-	TestTrue(FString::Printf(TEXT("repeat capture differs by noise only (mean |diff| %.2f < 2)"), MeanDiff), MeanDiff < 2.0);
+	LeafDiff /= FMath::Max(1, LeafN);
+	Note(*this, FString::Printf(TEXT("repeat capture: mean |diff| %.3f (leaflets %.3f), max %.0f, stencil %s, depth %s"), MeanDiff, LeafDiff, MaxDiff,
+		Clean.Stencil == Again.Stencil ? TEXT("same") : TEXT("differs"), Clean.DepthMm == Again.DepthMm ? TEXT("same") : TEXT("differs")));
+	TestTrue(FString::Printf(TEXT("repeat capture differs by noise only (mean |diff| %.2f < 4)"), MeanDiff), MeanDiff < 4.0);
+	TestTrue(TEXT("repeat capture: same stencil"), Clean.Stencil == Again.Stencil);
+	TestTrue(TEXT("repeat capture: same depth"), Clean.DepthMm == Again.DepthMm);
+	Rig->RgbNoise.bEnabled = bRgbNoise;
+
+	// Seeded variation (B1b.8): every seed must still give a usable frame, and the same seed the same frame.
+	AGreenhouseScene* Scene = nullptr;
+	for (TActorIterator<AGreenhouseScene> It(Rig->GetWorld()); It && !Scene; ++It)
+	{
+		Scene = *It;
+	}
+	if (!TestNotNull(TEXT("GreenhouseScene in the level"), Scene))
+	{
+		return false;
+	}
+	TArray<FLeafRecord> Records;
+	FString RegistryError;
+	ULeafRegistryLibrary::BuildLeafRegistry(Rig->GetWorld(), Records, RegistryError);
+	TSet<int32> Known;
+	for (const FLeafRecord& Record : Records)
+	{
+		Known.Add(Record.LeafId);
+	}
+	TestEqual(TEXT("seed 0: every stencil id is a registry leaf id"), UnknownStencilIds(Frame, Known), 0);
+	const int32 StartSeed = Scene->AppliedSeed;
+	TArray<uint8> Seed3Rgb;
+	TArray<uint16> Seed3Stencil, Seed3Depth;
+	for (const int32 Seed : {1, 2, 3, 4, 5, 3})
+	{
+		Scene->ApplySeed(Seed);
+		FinishCompiling();
+		for (int32 Settle = 0; Settle < 3; ++Settle)
+		{
+			Rig->CaptureFrame(10 + Settle);
+		}
+		const FSimCapture Seeded = Rig->CaptureFrame(20); // same frame id: same sensor noise
+		const FViewStats Stats = MeasureView(Seeded);
+		Note(*this, FString::Printf(TEXT("seed %d: mean luma %.0f, %.1f%% saturated, %.0f%% leaflet pixels, leaflet luma p10 %.0f median %.0f p90 %.0f (%s)"),
+			Seed, Stats.Luma, 100.0 * Stats.SaturatedFraction, 100.0 * Stats.LeafFraction, Stats.P10, Stats.Median, Stats.P90, *Scene->Describe().Left(80)));
+		if (Seed == 3 && Seed3Rgb.IsEmpty())
+		{
+			Seed3Rgb = Seeded.Rgb;
+			Seed3Stencil = Seeded.Stencil;
+			Seed3Depth = Seeded.DepthMm;
+		}
+		else if (Seed == 3)
+		{
+			double SeedMax = 0.0;
+			const double SeedDiff = MeanAbsDiff(Seed3Rgb, Seeded.Rgb, SeedMax);
+			Note(*this, FString::Printf(TEXT("seed 3 again: mean |diff| %.3f, max %.0f"), SeedDiff, SeedMax));
+			TestTrue(FString::Printf(TEXT("same seed, same frame (mean |diff| %.2f < 4)"), SeedDiff), SeedDiff < 4.0);
+			TestTrue(TEXT("same seed, same stencil"), Seed3Stencil == Seeded.Stencil);
+			TestTrue(TEXT("same seed, same depth"), Seed3Depth == Seeded.DepthMm);
+			continue;
+		}
+		TestTrue(FString::Printf(TEXT("seed %d: not dark (mean luma %.0f > 40)"), Seed, Stats.Luma), Stats.Luma > 40.0);
+		TestTrue(FString::Printf(TEXT("seed %d: undersides lit (p10 %.0f > 25)"), Seed, Stats.P10), Stats.P10 > 25.0);
+		TestTrue(FString::Printf(TEXT("seed %d: not blown out (p90 %.0f < 230)"), Seed, Stats.P90), Stats.P90 < 230.0);
+		TestTrue(FString::Printf(TEXT("seed %d: under 5%% saturated"), Seed), Stats.SaturatedFraction < 0.05);
+		TestTrue(FString::Printf(TEXT("seed %d: plants in view"), Seed), Stats.LeafFraction > 0.02);
+		TestEqual(FString::Printf(TEXT("seed %d: every stencil id is a registry leaf id"), Seed), UnknownStencilIds(Seeded, Known), 0);
+		SaveImages(FPaths::ProjectSavedDir() / FString::Printf(TEXT("CameraRigCheck/Seed%d"), Seed), Seeded);
+	}
+	Scene->ApplySeed(StartSeed);
 	return true;
 }
 

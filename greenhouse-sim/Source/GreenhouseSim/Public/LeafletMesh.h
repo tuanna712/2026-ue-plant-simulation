@@ -86,7 +86,7 @@ struct GREENHOUSESIM_API FLeafletMesh
 	 * then bends it. The outline must be monotone in v on each side of the midrib, as generated outlines are;
 	 * notches that fold back are filled. Seed sets the phase of the edge waves.
 	 */
-	static FLeafletMeshData Build(const FLeafletShape& Shape, const FLeafletBend& Bend, int32 Seed);
+	static FLeafletMeshData Build(const FLeafletShape& Shape, const FLeafletBend& Bend, int32 Seed, double SpacingMm = InteriorSpacingMm);
 
 	/** Spacing of the extra vertices between the midrib and the edge, in mm. */
 	static constexpr double InteriorSpacingMm = 8.0;

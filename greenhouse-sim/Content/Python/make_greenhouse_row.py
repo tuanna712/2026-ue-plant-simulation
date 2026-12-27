@@ -8,10 +8,17 @@ Re-running rebuilds the level from scratch; DA_PlantConfig is kept if it exists 
 make_plant_assets.py fills its leaflet outlines and plant materials; without them the plants use the built-in
 generated outlines and plain colours.
 Run make_lesion_assets.py first so the lesion manager gets the stamps, make_plant_assets.py so the plants get
-their leaflet outlines and materials,
-and make_camera_assets.py so the camera rig (D435Rig) finds its stencil material.
+their leaflet outlines and materials, make_camera_assets.py so the camera rig (D435Rig) finds its stencil material,
+and make_greenhouse_assets.py for the floor film, slabs, pipes, steel and glass.
+
+The greenhouse (B1b.8): the row of plants with leaf ids (y = 0), background plants without ids around it (the rest of
+the row, its partner row and the next double row), gutters with stone wool slabs, heating pipes (pipe rail) in the
+aisles, white ground film, crop wires, posts, trusses and a glass roof. GreenhouseScene varies sun, cloudiness and the
+plants per run (-SceneSeed=N; 0 = as built here).
 Exits non-zero (in the commandlet) if a check fails.
 """
+
+import math
 
 import unreal
 
@@ -22,10 +29,34 @@ LESIONS = "/Game/GreenhouseSim/Lesions"
 SHOW_SCHEDULE_DAY = 2  # lesion_schedule.json day shown in the editor and on Play
 NUM_PLANTS = 5
 PLANT_SPACING_CM = 50.0
-FLOOR_SIZE_M = (10.0, 4.0)
+FLOOR_SIZE_M = (20.0, 12.0)
+FLOOR_CENTER_CM = (0.0, 100.0)
 SUN_LUX = 6.0
 FLOOR_BOUNCE_LUX = 2.5  # about 40 % of the sun: light floor cover (raised from 2.0 for the denser B1b.5 canopy)
 CAMERA_POSE_CM = (0.0, -85.0, 70.0)  # D435 rig: in the aisle beside the middle plant, looking across the row (+Y)
+# Background plants (no leaf ids): x positions per row y. The id row continues past the 5 plants with ids.
+BACKGROUND_FIRST_ID = 1000
+ROW_X_CM = [x * PLANT_SPACING_CM for x in range(-8, 9)]  # -400 .. 400
+BACKGROUND_ROWS_CM = {
+    0.0: [x for x in [x * PLANT_SPACING_CM for x in range(-9, 10)] if abs(x) > 100.0],
+    60.0: ROW_X_CM,
+    220.0: ROW_X_CM,
+    280.0: ROW_X_CM,
+}
+ROW_LENGTH_CM = 950.0
+GUTTER_CM = (25.0, 3.0)  # width, height (on the floor)
+SLAB_CM = (95.0, 15.0, 7.5)  # length, width, height (on the gutter)
+PIPE_DIAMETER_CM = 5.1
+PIPE_Z_CM = 10.0
+AISLES_Y_CM = (-85.0, 140.0)  # pipe rail centre lines; the rails are 55 cm apart
+PIPE_GAUGE_CM = 55.0
+WIRE_Z_CM = 350.0
+POSTS_X_CM = (-400.0, 0.0, 400.0)
+POSTS_Y_CM = (-200.0, 380.0)
+EAVES_Z_CM = 450.0
+RIDGE_Z_CM = 520.0
+GREENHOUSE_LENGTH_CM = 1200.0
+CORE = "/Game/GreenhouseSim/Core"
 MAX_LEAFLETS_PER_PLANT = 400  # UPlantIdentityComponent::MaxLeafletsPerPlant: leaf_id = plant_id * 400 + index + 1
 
 assets = unreal.EditorAssetLibrary
@@ -74,9 +105,11 @@ def spawn(cls, location, rotation=unreal.Rotator(0, 0, 0), label=None):
 
 
 def build_lighting():
+    """Returns (sun, floor bounce, sky light) for GreenhouseScene."""
     sun = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 500), unreal.Rotator(0, -50, 30), "Sun")
     sun.light_component.set_editor_property("atmosphere_sun_light", True)
     sun.light_component.set_intensity(SUN_LUX)
+    sun.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)  # GreenhouseScene turns it per run
     # The sun, not the floor bounce, lights translucency and volumetric fog (two equal priorities warn on screen).
     sun.light_component.set_editor_property("forward_shading_priority", 1)
     # Floor bounce: a greenhouse floor reflects sunlight up onto leaf undersides, which the sky light alone leaves
@@ -91,13 +124,76 @@ def build_lighting():
     sky.light_component.set_editor_property("real_time_capture", True)
     sky.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     spawn(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), label="HeightFog")
+    return sun, bounce, sky
+
+
+def surface(name):
+    path = f"{CORE}/{name}"
+    if not assets.does_asset_exist(path):
+        unreal.log_warning(f"make_greenhouse_row: no {path}; run make_greenhouse_assets.py first (plain grey for now)")
+        return None
+    return unreal.load_asset(path)
+
+
+def box(label, center, size, material, shape="Cube", rotation=unreal.Rotator(0, 0, 0), shadows=True):
+    """A basic-shape static mesh (Cube, Cylinder or Plane: 100 cm) scaled to size (cm) around center."""
+    actor = spawn(unreal.StaticMeshActor, unreal.Vector(*center), rotation, label)
+    component = actor.static_mesh_component
+    component.set_static_mesh(unreal.load_asset(f"/Engine/BasicShapes/{shape}.{shape}"))
+    actor.set_actor_scale3d(unreal.Vector(*(c / 100.0 for c in size)))
+    if material:
+        component.set_material(0, material)
+    component.set_editor_property("cast_shadow", shadows)
+    actor.set_folder_path("Greenhouse")
+    return actor
+
+
+def build_structure():
+    gutter, slab, pipe, steel, glass = (surface(n) for n in ("MI_Gutter", "MI_StoneWool", "MI_HeatingPipe", "MI_Steel", "M_Glass"))
+    along_x = unreal.Rotator(0, 90, 0)  # a basic-shape cylinder stands along Z; pitch 90 lays it along X
+    count = 0
+    for y in BACKGROUND_ROWS_CM:
+        box(f"Gutter_{y:+.0f}", (0, y, GUTTER_CM[1] / 2), (ROW_LENGTH_CM + 50, GUTTER_CM[0], GUTTER_CM[1]), gutter)
+        n = int(ROW_LENGTH_CM // 100)
+        for i in range(n + 1):
+            x = (i - n / 2) * 100.0
+            box(f"Slab_{y:+.0f}_{i:02d}", (x, y, GUTTER_CM[1] + SLAB_CM[2] / 2), SLAB_CM, slab)
+            count += 1
+        box(f"CropWire_{y:+.0f}", (0, y, WIRE_Z_CM), (0.5, 0.5, GREENHOUSE_LENGTH_CM), steel, "Cylinder", along_x, shadows=False)
+    for aisle in AISLES_Y_CM:
+        for side in (-0.5, 0.5):
+            y = aisle + side * PIPE_GAUGE_CM
+            box(f"HeatingPipe_{y:+.1f}", (0, y, PIPE_Z_CM), (PIPE_DIAMETER_CM, PIPE_DIAMETER_CM, GREENHOUSE_LENGTH_CM), pipe, "Cylinder", along_x)
+    for x in POSTS_X_CM:
+        for y in POSTS_Y_CM:
+            box(f"Post_{x:+.0f}_{y:+.0f}", (x, y, EAVES_Z_CM / 2), (8, 8, EAVES_Z_CM), steel)
+        span = POSTS_Y_CM[1] - POSTS_Y_CM[0]
+        box(f"Truss_{x:+.0f}", (x, sum(POSTS_Y_CM) / 2, EAVES_Z_CM), (6, span, 12), steel)
+    for y in POSTS_Y_CM:
+        box(f"Eave_{y:+.0f}", (0, y, EAVES_Z_CM), (GREENHOUSE_LENGTH_CM, 10, 10), steel)
+    # Glass roof: two panes from the eaves up to the ridge. Shadowless, so sun and sky still reach the crop.
+    ridge_y = sum(POSTS_Y_CM) / 2
+    half = (POSTS_Y_CM[1] - POSTS_Y_CM[0]) / 2
+    rise = RIDGE_Z_CM - EAVES_Z_CM
+    slope = math.degrees(math.atan2(rise, half))
+    width = math.hypot(rise, half)
+    for name, y, roll in (("RoofGlass_Front", ridge_y - half / 2, slope), ("RoofGlass_Back", ridge_y + half / 2, -slope)):
+        box(name, (0, y, (EAVES_Z_CM + RIDGE_Z_CM) / 2), (GREENHOUSE_LENGTH_CM, width, 1.0), glass, "Plane",
+            unreal.Rotator(roll, 0, 0), shadows=False)
+    log(f"greenhouse: {len(BACKGROUND_ROWS_CM)} gutters with {count} slabs, {2 * len(AISLES_Y_CM)} heating pipes, "
+        f"{len(POSTS_X_CM) * len(POSTS_Y_CM)} posts, glass roof")
 
 
 def build_floor():
-    floor = spawn(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), label="Floor")
+    floor = spawn(unreal.StaticMeshActor, unreal.Vector(FLOOR_CENTER_CM[0], FLOOR_CENTER_CM[1], 0), label="Floor")
     mesh = unreal.load_asset("/Engine/BasicShapes/Plane.Plane")  # 1 m x 1 m
     floor.static_mesh_component.set_static_mesh(mesh)
     floor.set_actor_scale3d(unreal.Vector(FLOOR_SIZE_M[0], FLOOR_SIZE_M[1], 1.0))
+    # Nothing lies below the floor; a shadow caster this large overflows the virtual shadow map's non-Nanite queue.
+    floor.static_mesh_component.set_editor_property("cast_shadow", False)
+    film = surface("MI_GroundFilm")
+    if film:
+        floor.static_mesh_component.set_material(0, film)
 
 
 def build_plants(config):
@@ -113,6 +209,38 @@ def build_plants(config):
         plant.set_plant_id(plant_id)
         plants.append(plant)
     return plants
+
+
+def build_background_plants(config):
+    plants = []
+    plant_id = BACKGROUND_FIRST_ID
+    for y, xs in BACKGROUND_ROWS_CM.items():
+        for x in xs:
+            plant = spawn(unreal.TomatoPlant, unreal.Vector(x, y, 0), label=f"BackgroundPlant_{plant_id}")
+            plant.set_editor_property("config", config)
+            plant.set_editor_property("background", True)
+            plant.set_plant_id(plant_id)  # rebuilds it as a background plant
+            plant.set_folder_path("BackgroundPlants")
+            plants.append(plant)
+            plant_id += 1
+    return plants
+
+
+def check_background(plants):
+    for plant in plants:
+        if plant.identity.get_editor_property("leaflets"):
+            fail(f"background plant {plant.get_plant_id()} has leaflets with ids")
+        if plant.get_editor_property("canopy") is None:
+            fail(f"background plant {plant.get_plant_id()} has no canopy")
+    log(f"{len(plants)} background plants (ids {BACKGROUND_FIRST_ID}..{BACKGROUND_FIRST_ID + len(plants) - 1}, no leaf ids)")
+
+
+def build_scene(sun, bounce, sky):
+    scene = spawn(unreal.GreenhouseScene, unreal.Vector(0, 0, 0), label="GreenhouseScene")
+    scene.set_editor_property("sun", sun)
+    scene.set_editor_property("floor_bounce", bounce)
+    scene.set_editor_property("sky_light", sky)
+    return scene
 
 
 def lesion_stamps():
@@ -165,10 +293,13 @@ def main():
     world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
     if world is None:
         fail("could not create a blank map")
-    build_lighting()
+    sun, bounce, sky = build_lighting()
     build_floor()
+    build_structure()
     plants = build_plants(config)
     check_plants(plants)
+    check_background(build_background_plants(config))
+    build_scene(sun, bounce, sky)
     build_lesion_manager()
     build_camera()
 
