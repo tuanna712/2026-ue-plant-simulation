@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B1b.10 (final checks), then B6. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** B6 (arm and spray). B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -49,6 +49,7 @@
 | 2026-12-24 | B3 lighting | Dark leaflet undersides fixed: `FloorBounce` light (2 lux, no shadows) and Two Sided Foliage `M_Leaf`; `LevelView` checks leaflet brightness and repeatability. Runtime `r.DynamicGlobalIlluminationMethod` switch hangs the game at frame 1 (do not use). |
 | 2026-12-24 | B5.1–B5.3 | Protocol golden files (9, every type) shared by Python and C++; static libzmq 4.3.5 built from source (Homebrew's needs libsodium and macOS 26); own msgpack subset and zmq C API because cppzmq/msgpack-cxx need exceptions; `ProtocolCodec` re-encodes every golden file byte for byte. 25 automation tests (Metal and headless), 170 Python tests pass. |
 | 2026-12-24 | B5.4–B5.7 | Link (`FSimBridgeLink`, receive thread), `USimBridgeSettings` in Project Settings, `FSimLockstep` + `USimLockstepSubsystem` (fixed 30 Hz step from the first day_state, resend on timeout), `ASimDebugHUD` overlay (C++ HUD, not a widget blueprint). Headless end-to-end with `oracle_edge`: 300 frames, ~23 frames/s, recovers from an edge `kill -9`. Surprises: unquoted `//` in an ini value is a comment; ground truth at the B3 camera pose sees no seeded lesion until day 9 (tiny or hidden, confirmed by traces matching depth); `FloorBounce` light needed a lower `ForwardShadingPriority`. Unity-build clashes in tests fixed (`FinishCompiling` shared in `SimTestWorld.h`). 32 automation tests (Metal and headless), 170 Python tests pass. B5.8 left for a teammate. |
+| 2026-12-27 | B1b.10 | Final checks pass: 50/50 Unreal tests headless and twice with Metal, 198 Python; probe 82 of 93 (88 %); capture about 79 ms; 300 frames on seed 4, 0 resends, about 9 fps; replay 2 sprays. Fixed an extra frame and 5 s wait after `-SimBridgeQuitAfter`. Task B1b done |
 | 2026-12-27 | B1b.9 | Realism pass against the reference photo (accepted): denser, longer leaves; diffusing glass and a wall fill light; glossy four-stop fruit; white gutter with coir slabs and drip lines; lobed, serrated leaflets. New `Camera.ReferenceView` comparison view and `make_side_by_side.py`. Repeat-capture limits now relative (6 % of luma); leaflet stretch limit 6 % → 7 %. 50/50 Unreal tests headless and twice with Metal, 198 Python; probe 82 of 93 (88 %); capture about 80 ms; 300 frames, 0 resends |
 | 2026-12-27 | B1b.8 | Greenhouse around the id row: 65 background plants without ids (one coarse canopy mesh each), gutters with stone wool slabs, pipe rail, white ground film, crop wires, posts, trusses, glass roof (`make_greenhouse_assets.py`, `make_greenhouse_row.py`). `AGreenhouseScene` varies sun, cloudiness, plant colour, age, placement and background droop per run (`-SceneSeed=N`). RGB sensor noise and lens softness (`-NoRgbNoise` turns it off). 49/49 Unreal tests headless and twice with Metal, 194 Python; end to end 100 frames on seed 4, 0 resends; about 8.7 fps (was 14) |
 | 2026-12-27 | B1b.7 | Plant materials: 12 textured leaflet instances of a one-sided `M_Leaf` (front/back by vertex colour, normal map, per-leaflet shade and youth from custom primitive data), `M_Stem`, `M_Fruit`; `LevelView` underside limit 35 → 25 for the darker textured green; 43/43 Unreal tests headless and twice with Metal, 194 Python; end to end 100 frames, 0 resends |
@@ -620,13 +621,20 @@ Plan and reasons: [261224-2109-realistic-tomato-plant-plan.md](261224-2109-reali
     - Results: 50/50 Unreal tests headless and with Metal, 197 Python. Probe: 85 of 99 lesions in the ground truth (86 %). Capture about 80 ms. 300 frames on seed 4: 0 resends, about 9.2 fps.
     - Leaflet shapes (second pass, on the user's request): `make_leaflet_textures.py` now draws 2–4 rounded lobes with pointed sinuses on the lower part (35–60 % deep, gone before the tip) and sharp serrations leaning towards the tip (12–18 a side). Each side is still one width per height, as `FLeafletMesh` needs. 120 outline points a side, so leaflet meshes have 576–628 triangles. New test `test_outline_is_lobed_and_serrated`: at least 16 turns along an edge, and a sinus below 0.7 of the nearby width; the old smooth outlines give 7–9 turns and 0.8. `LeafletMesh.GeneratedFile` stretch limit 6 % → 7 % (1.064 measured: about 3 % in length). Results: 50/50 Unreal tests headless and twice with Metal, 198 Python; probe 82 of 93 (88 %); capture about 80 ms. 300 frames with the world model: 0 resends but 0 sprays, because this season's random infections (4 of 47 on visible leaves, all on leaf 488 toward its hidden edge) are never in view. Replaying the fixed schedule: lesions 1 and 2 seen in 300 and 260 frames, 2 sprays, 0 resends.
     - Still different from the photo: the top of the canopy is a little airier; the pipe rail shows in the sim's foreground (the photo's aisle is bare). Brightness now varies little between seeds (luma 92–94), because diffuse light dominates.
-- [ ] **Step B1b.10:** Checks: all Unreal and Python tests pass (headless and Metal); `LevelFrame` probe lesions found (≥ 70 %); capture under about 100 ms; 300-frame run with the oracle, 0 resends; side-by-side image (sim frame next to a reference photo from the same viewpoint) accepted by the user. Commit.
+- [x] **Step B1b.10:** Checks: all Unreal and Python tests pass (headless and Metal); `LevelFrame` probe lesions found (≥ 70 %); capture under about 100 ms; 300-frame run with the oracle, 0 resends; side-by-side image (sim frame next to a reference photo from the same viewpoint) accepted by the user. Commit.
   - Measured 2026-12-27, on the B1b.8 commit:
     - tests: 49/49 Unreal (headless, twice with Metal, and after the post-commit rebuild), 197 Python;
     - `LevelFrame` probe: 34 of 34 lesions in the ground truth (100 %);
     - capture: 80–90 ms (`LevelView`);
     - 300 frames with the oracle on `-SceneSeed=4`: 0 resends, 10 sprays, about 8.6 fps.
   - Side-by-side: `tools/make_side_by_side.py` (default photo `data/reference/row_01.png`, sim frame from `LevelView`). The first image was not accepted: see B1b.9.
+  - Final checks, 2026-12-27, after B1b.9 (side-by-side accepted):
+    - tests: 50/50 Unreal headless and twice with Metal (no bad stencil frames), 198 Python;
+    - `LevelFrame` probe: 82 of 93 lesions in the ground truth (88 %);
+    - capture: about 79 ms (`LevelView`); the `LevelFrame` figure (about 146 ms) times the whole frame build after warm-up and was 170–460 ms before;
+    - 300 frames with the world model on `-SceneSeed=4`: 0 resends, about 9.0 fps, 0 sprays (no lesion of this season is in view); 300 frames replaying `lesion_schedule.json`: 0 resends, lesions 1 and 2 in the ground truth in 300 and 260 frames, 2 sprays (no `spray_hit` rows until B6);
+    - fix: after `-SimBridgeQuitAfter` the sim sent one more frame and waited 5 s for an ack the stopped edge never sent; `USimLockstepSubsystem::Tick` no longer steps while quitting (the `-SimBridgeShot` screenshot still saves).
+    - Open for B7: the default world-model season puts no lesion in the robot's view, so a season run checks plumbing only until the scan route (B6.4) sees more of the plant.
 
 ### Task B6: Arm and spray
 

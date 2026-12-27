@@ -94,6 +94,15 @@ void USimLockstepSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
+	if (QuitInTicks > 0)
+	{
+		// Quitting: no more frames, or the next one waits for an ack the stopped edge never sends.
+		if (--QuitInTicks == 0)
+		{
+			FPlatformMisc::RequestExit(false, TEXT("SimBridgeQuitAfter"));
+		}
+		return;
+	}
 	const FSimLockstep::EStep Step = Lockstep->Step();
 	Status = !Lockstep->HasDayState() ? TEXT("waiting for the edge")
 		: Step == FSimLockstep::EStep::TimedOut ? FString::Printf(TEXT("edge silent, resent frame %lld"), Lockstep->GetFrameId())
@@ -101,10 +110,6 @@ void USimLockstepSubsystem::Tick(float DeltaTime)
 	if (Step == FSimLockstep::EStep::NoFrame)
 	{
 		UE_LOG(LogSimLockstep, Warning, TEXT("frame %lld: capture failed, trying again next tick"), Lockstep->GetFrameId());
-	}
-	if (QuitInTicks > 0 && --QuitInTicks == 0)
-	{
-		FPlatformMisc::RequestExit(false, TEXT("SimBridgeQuitAfter"));
 	}
 	if (Step == FSimLockstep::EStep::Acked && QuitAfterFrames > 0 && Lockstep->NumAcked() >= QuitAfterFrames && !GIsEditor)
 	{
