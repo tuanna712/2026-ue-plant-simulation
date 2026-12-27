@@ -47,7 +47,7 @@ def test_outline_is_a_simple_polygon_in_the_unit_square(generated):
     _, entries = generated
     for entry in entries:
         poly = np.array(entry["outline"])
-        assert 120 <= len(poly) <= 200
+        assert 200 <= len(poly) <= 300  # 120 points a side since B1b.9 (sharp serrations)
         assert poly.min() >= 0.0 and poly.max() <= 1.0
         m = entry["margin"]
         assert poly[:, 0].min() == pytest.approx(m) and poly[:, 0].max() == pytest.approx(1 - m)
@@ -157,3 +157,22 @@ def test_cli_needs_a_mode(tmp_path):
         mlt.main(["--out", str(tmp_path)])
     with pytest.raises(SystemExit):
         mlt.main(["--generate", "2", "--size", "300"])  # size must be a power of two
+
+
+def test_outline_is_lobed_and_serrated():
+    """Tomato leaflets (B1b.9): sharp teeth all round and deep sinuses near the base, not a smooth oval."""
+    for i in range(1, 7):
+        poly, _ = mlt.leaflet_outline(np.random.default_rng([0, i]))
+        right = poly[poly[:, 0] > 0.5]
+        right = right[np.argsort(right[:, 1])]  # tip (small v) to base
+        half = right[:, 0] - 0.5
+        # serrations: the width turns up and down many times along the side
+        turns = np.sum(np.diff(np.sign(np.diff(half))) != 0)
+        assert turns >= 16, f"leaflet {i}: only {turns} turns along the edge"
+        # lobes: in the lower half (not the tapering base) the width dips well below its neighbourhood's maximum.
+        # Smooth outlines (before B1b.9) dip to about 0.8 of it, lobed ones to about 0.45-0.65.
+        lower = half[len(half) // 2:int(0.85 * len(half))]
+        window = 15
+        dips = [lower[k] / lower[max(0, k - window):k + window].max() for k in range(len(lower))]
+        assert min(dips) < 0.7, f"leaflet {i}: no sinus deeper than 30 % in the lower half"
+

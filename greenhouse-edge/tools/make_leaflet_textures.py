@@ -3,8 +3,8 @@
 Generated leaflets (no photos needed):
     uv run python tools/make_leaflet_textures.py --generate 12
 
-Each leaflet is drawn from tomato leaf traits: an ovate outline with a long pointed tip, uneven
-rounded teeth leaning towards the tip, 1-2 deeper lobes near the base, slight asymmetry; a midrib
+Each leaflet is drawn from tomato leaf traits: an ovate outline with a long pointed tip, 2-4 lobes
+with pointed sinuses on the lower part, sharp serrations leaning towards the tip, slight asymmetry; a midrib
 with curved side veins and a faint finer net; a darker front and a paler back; broad colour
 blotches. Puckering between the veins goes into the normal map only: drawn into the colour it
 reads as disease spots, so every base colour texture must pass lesion_like_regions().
@@ -36,7 +36,7 @@ from profiles import load_profile
 
 FILE_PATTERN = "leaflet_{:02d}_{}.png"
 MARGIN = 1.0 / 64  # UV border around the leaflet's bounding box
-POINTS_PER_SIDE = 80  # outline has 2 * (POINTS_PER_SIDE + 1) - 2 points
+POINTS_PER_SIDE = 120  # enough for sharp serrations; outline has 2 * (POINTS_PER_SIDE + 1) - 2 points
 SUPERSAMPLE = 2  # alpha edge antialiasing
 
 # lesion_like_regions: a connected patch of pixels that are clearly darker than their surroundings
@@ -57,29 +57,39 @@ def default_out_dir(profile: str) -> Path:
 # ---------- outline ----------
 
 def leaflet_outline(rng: np.random.Generator) -> tuple[np.ndarray, float]:
-    """Outline in UV (N x 2, positive orientation in (u, v)) and the real width / length ratio."""
-    half_width = rng.uniform(0.26, 0.33)  # of the length, at the widest point before teeth
+    """Outline in UV (N x 2, positive orientation in (u, v)) and the real width / length ratio.
+
+    Each side is a width x(t) along the midrib (t = 0 base, 1 tip), so it stays one width per height as FLeafletMesh
+    needs. Tomato leaflets (B1b.9, reference photo): 2-4 rounded lobes with pointed sinuses, deepest near the base and
+    gone before the long tip, and sharp serrations leaning towards the tip on every lobe.
+    """
+    half_width = rng.uniform(0.28, 0.36)  # of the length, at the widest point before lobes and teeth
     asym = rng.uniform(-0.05, 0.05)
-    widest = rng.uniform(0.65, 0.8)  # envelope exponent: smaller puts the widest point nearer the base
+    widest = rng.uniform(0.85, 1.0)  # envelope exponent: smaller puts the widest point nearer the base
     tip_start = rng.uniform(0.65, 0.75)
     sides = []
     for side in (-1.0, 1.0):
-        teeth = rng.uniform(9, 14)
+        lobes = rng.uniform(2.0, 4.0)  # lobes along the lobed part of the side
+        lobe_phase = rng.uniform(0.0, 0.4)
+        depth = rng.uniform(0.35, 0.6)  # sinus depth at the base, as a fraction of the width there
+        teeth = rng.uniform(12, 18)
         phase = rng.uniform(0, 1)
-        amp = rng.uniform(0.015, 0.05, 32)
-        lobe = int(rng.integers(1, 3))
-        amp[lobe] = rng.uniform(0.09, 0.15)
-        sides.append((side, teeth, phase, amp, lobe))
+        amp = rng.uniform(0.08, 0.16, 64)  # serration height, of the half width
+        sides.append((side, lobes, lobe_phase, depth, teeth, phase, amp))
 
-    def x_at(t: float, side: float, teeth: float, phase: float, amp: np.ndarray, lobe: int) -> float:
+    def x_at(t: float, side: float, lobes: float, lobe_phase: float, depth: float, teeth: float, phase: float,
+             amp: np.ndarray) -> float:
         env = math.sin(math.pi * t ** widest) ** 0.8 * (1 - 0.2 * t)
         env *= 1 - 0.6 * max(0.0, t - tip_start) / (1 - tip_start)  # long pointed tip
+        # Lobes over the lower part: rounded, leaning towards the tip, with pointed sinuses between them.
+        lobed = max(0.0, 1.0 - t / tip_start)
+        g = (lobes * t / tip_start + lobe_phase) % 1.0
+        lobe = math.sin(math.pi * g ** 1.6) ** 0.6
+        env *= 1 - depth * lobed * (1 - lobe)
+        # Serrations: a sawtooth that rises towards the tip and drops sharply, smaller in the sinuses.
         k, f = divmod(teeth * t + phase, 1.0)
-        k = int(k)
-        a = amp[k % len(amp)]
-        tooth = a * math.sin(math.pi * f ** 1.6) ** 0.8  # rounded, leaning towards the tip
-        notch = 2.5 * a * f * (1 - f) if k == lobe else 0.0  # the deeper basal lobe
-        w = env * (1 + side * asym) + tooth * (0.3 + 0.7 * math.sin(math.pi * t)) - notch
+        tooth = amp[int(k) % len(amp)] * f ** 1.5 * (0.4 + 0.6 * lobe)
+        w = env * (1 + side * asym) + tooth * math.sin(math.pi * t) ** 0.5
         return side * half_width * max(w, 0.0)
 
     ts = np.linspace(0.0, 1.0, POINTS_PER_SIDE + 1)
