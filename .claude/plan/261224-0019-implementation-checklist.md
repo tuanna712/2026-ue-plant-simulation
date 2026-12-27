@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** B1b.9 (final checks and the side-by-side image), then B6. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** B1b.9 (realism pass against the reference photo), then B1b.10 (final checks), then B6. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -597,7 +597,21 @@ Plan and reasons: [261224-2109-realistic-tomato-plant-plan.md](261224-2109-reali
     - `LevelView` now checks seeds 1–5. Each must pass the brightness limits (overcast seed 3: luma 46, p10 31), and every stencil id must be a registry leaf id. Seed 3 again gives the same stencil and depth, and RGB within 4.
   - Changed limit: the repeat-capture RGB limit went from 2 to 4, now with stencil and depth required to match exactly. Lumen noise grew with the white floor from 1.6 to about 2.9 mean |diff|, about the size of the sensor noise.
   - Open: about 8.7 fps end to end at 1280 × 720 (14 before; capture about 80–90 ms). The virtual shadow map warns once at start-up. Sky still shows past the last row; more rows would cost frame time.
-- [ ] **Step B1b.9:** Checks: all Unreal and Python tests pass (headless and Metal); `LevelFrame` probe lesions found (≥ 70 %); capture under about 100 ms; 300-frame run with the oracle, 0 resends; side-by-side image (sim frame next to a reference photo from the same viewpoint) accepted by the user. Commit.
+- [ ] **Step B1b.9:** Realism pass against the reference photo `greenhouse-edge/data/reference/row_01.png` (the first side-by-side, 2026-12-27, was not accepted). In order:
+  1. Dense canopy: more, longer and larger compound leaves, closer plant spacing, so the row reads as a wall of leaves with little sky through it.
+  2. Light: a diffuse, white, overcast-looking roof (whitewashed or diffusing glass) with soft shadows, and a grey-beige floor instead of the glaring white film.
+  3. Fruit: find and fix the dark band across the fruits; glossy red and green trusses with highlights.
+  4. Stems: thinner and paler green, hanging on visible white strings.
+  5. Gutter: raised white gutter with dark slabs and black drip lines.
+  6. A comparison view from the photo's viewpoint (about 1.2–1.5 m from the row); the robot camera pose stays at 85 cm.
+  Tests: existing limits still hold (`LevelView` over 5 seeds, probe, capture under about 100 ms); frame rate measured after each change; `make_side_by_side.py` image shown to the user after each of items 1–3 and at the end.
+- [ ] **Step B1b.10:** Checks: all Unreal and Python tests pass (headless and Metal); `LevelFrame` probe lesions found (≥ 70 %); capture under about 100 ms; 300-frame run with the oracle, 0 resends; side-by-side image (sim frame next to a reference photo from the same viewpoint) accepted by the user. Commit.
+  - Measured 2026-12-27, on the B1b.8 commit:
+    - tests: 49/49 Unreal (headless, twice with Metal, and after the post-commit rebuild), 197 Python;
+    - `LevelFrame` probe: 34 of 34 lesions in the ground truth (100 %);
+    - capture: 80–90 ms (`LevelView`);
+    - 300 frames with the oracle on `-SceneSeed=4`: 0 resends, 10 sprays, about 8.6 fps.
+  - Side-by-side: `tools/make_side_by_side.py` (default photo `data/reference/row_01.png`, sim frame from `LevelView`). The first image was not accepted: see B1b.9.
 
 ### Task B6: Arm and spray
 

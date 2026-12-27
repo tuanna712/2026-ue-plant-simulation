@@ -132,7 +132,9 @@ greenhouse-sim/Content/Developers/
 # Edge app outputs
 greenhouse-edge/runs/
 greenhouse-edge/models/
-greenhouse-edge/data/
+greenhouse-edge/data/*
+# Reference photos for the sim-vs-real comparison are small and fixed: shared (Git LFS)
+!greenhouse-edge/data/reference/
 
 # macOS / Windows / editors
 .DS_Store
