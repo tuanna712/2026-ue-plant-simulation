@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Phase B done except B4 and B5.8; next: write the detailed Phase C plan. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** Phase E, task E1 (see `261229-1303-model-api-evaluation-app-plan.md`). Phase B is done except B4 and B5.8. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 
@@ -49,6 +49,7 @@
 | 2026-12-24 | B3 lighting | Dark leaflet undersides fixed: `FloorBounce` light (2 lux, no shadows) and Two Sided Foliage `M_Leaf`; `LevelView` checks leaflet brightness and repeatability. Runtime `r.DynamicGlobalIlluminationMethod` switch hangs the game at frame 1 (do not use). |
 | 2026-12-24 | B5.1–B5.3 | Protocol golden files (9, every type) shared by Python and C++; static libzmq 4.3.5 built from source (Homebrew's needs libsodium and macOS 26); own msgpack subset and zmq C API because cppzmq/msgpack-cxx need exceptions; `ProtocolCodec` re-encodes every golden file byte for byte. 25 automation tests (Metal and headless), 170 Python tests pass. |
 | 2026-12-24 | B5.4–B5.7 | Link (`FSimBridgeLink`, receive thread), `USimBridgeSettings` in Project Settings, `FSimLockstep` + `USimLockstepSubsystem` (fixed 30 Hz step from the first day_state, resend on timeout), `ASimDebugHUD` overlay (C++ HUD, not a widget blueprint). Headless end-to-end with `oracle_edge`: 300 frames, ~23 frames/s, recovers from an edge `kill -9`. Surprises: unquoted `//` in an ini value is a comment; ground truth at the B3 camera pose sees no seeded lesion until day 9 (tiny or hidden, confirmed by traces matching depth); `FloorBounce` light needed a lower `ForwardShadingPriority`. Unity-build clashes in tests fixed (`FinishCompiling` shared in `SimTestWorld.h`). 32 automation tests (Metal and headless), 170 Python tests pass. B5.8 left for a teammate. |
+| 2026-12-29 | Planning | Phase E plan written (`261229-1303-model-api-evaluation-app-plan.md`): the teammate fine-tunes YOLO behind an API; we add a detector interface with oracle / fake / http backends and a fake model server, spraying from detections only, a whole-row scan, detection and effectiveness metrics with an experiment runner and HTML report, and a packaged Mac app with a start screen |
 | 2026-12-27 | B8 | Ground-truth point clouds for re-ID: `FPointCloudExporter` samples the leaflets' front surfaces (counts split by area, then by triangle), labels each point with plant, leaf and lesion, and writes binary PLY in the ROS world frame; the sim writes one file per plant at each day state with `-PointCloudDir=<dir>` (changed from the plan's run folder, which the sim does not know). 60/60 Unreal tests headless; 3-day season: 20 files, per-leaf counts within 5.0 % of the registry areas |
 | 2026-12-27 | B7 | Day loop with the world model, 14 days (280 frames, seed 0, 0 resends). Random seeds put almost every lesion outside the one-plant scan (1 seen, out of reach), so `seeds.leaves` and `--disease-settings` were added and `config/disease_settings_scan.yaml` seeds the 4 scanned plant-2 leaflets: 5 sprays, 10 hits, 9 lesions controlled by day 13 and no longer growing. Against `--no-spray`: AUDPC 1760 vs 5034 mm²·day, reduction 0.65 (plumbing check). 212 Python |
 | 2026-12-27 | B6 | Spray robot: UR5e (meshes from Universal Robots' BSD-3 description, converted by `tools/make_robot_meshes.py`) on a lift on a pipe-rail cart, closed-form IK (`FUrArm`), D435 and nozzle on the flange, 4-stop scan route of one plant, `ExecuteCommand` with hits within `r_spray` of the spray's landing point. Changed from the plan: no skeletal mesh, Control Rig or Niagara (exact IK is deterministic and testable headless; a fitted cone draws the spray). Edge: nozzle aimed along the camera-to-lesion ray (was along the camera axis), `oracle.min_size_px` 20, `--schedule`. 57/57 Unreal tests headless and twice with Metal, 208 Python; scan schedule: 3 visible lesions, 3 sprays, 3 hits, 0 resends; about 9.4 fps |
@@ -95,8 +96,9 @@
   - [x] Task B6 Arm and spray
   - [x] Task B7 Day loop
   - [x] Task B8 Point-cloud export
-- [ ] **Phase C** Real edge app replaces the oracle
+- [ ] **Phase C** Real edge app replaces the oracle (model fine-tuning: a teammate; the ROS nodes wait for Phase E)
 - [ ] **Phase D** Move to target
+- [ ] **Phase E** Model API, full evaluation cycle, standalone app: `261229-1303-model-api-evaluation-app-plan.md`
 
 ## Global Constraints
 
