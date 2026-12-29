@@ -10,12 +10,13 @@
 
 **How to use:** same rules as the main checklist. Tick a step only after it is implemented and tested, add a row to the progress log, keep "Current step" up to date.
 
-**Current step:** E1 (not started).
+**Current step:** E2 (spray from detections). E1.1 waits for the model owner's review of `docs/detector-api.md`.
 
 ## Progress log
 
 | Date | Task | Note |
 | --- | --- | --- |
+| 2026-12-29 | E1 | Detector interface with `oracle`, `fake` and `http` backends, `detector` profile section, API contract `docs/detector-api.md`, stand-in server `uv run -m fake_detector` (colour blobs: recall 0.64, about 10 false positives a frame on real frames, 17 ms a request). Fixed on the way: tiny jittered boxes were lost; a missing header crashed the server. 246 Python tests. Contract review by the model owner pending (E1.1) |
 | 2026-12-29 | Planning | Plan written: model API placeholder, detection-driven spraying, whole-row scan, experiments and report, packaged Mac app with a start screen |
 
 ## Decisions (defaults until changed)
@@ -55,7 +56,7 @@ The cases most likely to bite a user that no step's main tests cover. Each one h
 ## Task E1: detector API, fake model and client
 
 **Files:**
-- Create: `docs/detector-api.md` (the contract), `greenhouse-edge/py/detector/{__init__,base,oracle,fake,http_client}.py`, `greenhouse-edge/py/fake_detector/{__init__,__main__,server}.py`
+- Create: `docs/detector-api.md` (the contract), `greenhouse-edge/py/detector/{__init__,base,oracle,fake,http_client}.py`, `greenhouse-edge/py/fake_detector/{__init__,__main__,server,blobs}.py`
 - Modify: `greenhouse-edge/py/profiles/loader.py` (a `DetectorSettings` section), `config/profiles/dev_mac.yaml`, `pyproject.toml` (new packages)
 - Test: `tests/detector/test_{oracle,fake,http_client}.py`, `tests/fake_detector/test_server.py`
 
@@ -73,28 +74,34 @@ The cases most likely to bite a user that no step's main tests cover. Each one h
   - Errors are HTTP 4xx/5xx with `{error}`.
   - Image size 848 × 480 for now; the model may resize internally.
   - Send it to the model owner for review; record the answer in the log.
-- [ ] **E1.2 Settings.**
+  - Written (`docs/detector-api.md`): conventions, both endpoints with field tables, errors and what the edge app does with them (clip / drop / count, `max_errors`), versioning. **Waiting for the model owner's review**; tick when their answer is logged.
+- [x] **E1.2 Settings.**
   - `DetectorSettings`: `backend` (`oracle | fake | http`), `url`, `timeout_s` (2.0), `score_threshold` (0.25), `max_errors` (10) and `fake` (a `FakeDetectorSettings`).
   - `FakeDetectorSettings`:
     - `recall_by_size`: a list of `[size_px, recall]` points, linearly interpolated. Default `[[20, 0.3], [100, 0.8], [400, 0.95]]`.
     - `false_positives_per_frame` (0.2), `box_jitter_px` (3.0), `score_mean_tp` (0.75), `score_mean_fp` (0.4), `score_sd` (0.12).
   - Move `oracle.box_jitter_px` / `dropout` / `min_size_px` into `detector.fake`. `oracle` becomes "every GT lesion of at least `min_size_px`, score 1".
   - Old profile keys still load and give the same behaviour; a test checks this.
-- [ ] **E1.3 Oracle and fake backends.**
+  - Done, with one change: `oracle.*` keys stay where they are until E2, because `OraclePolicy` still reads them. The new `detector` section is optional; without it `min_size_px` comes from `oracle.min_size_px` (test). `dev_mac.yaml` spells out the defaults, and the old unused `detector.model` / `detector.tiles` keys are gone (`data.detector_onnx` remains for B4). `recall_by_size` starts at `[0, 0.0]`.
+- [x] **E1.3 Oracle and fake backends.**
   - Tests:
     - `oracle` returns every GT lesion of at least `min_size_px`, with score 1.
     - `fake` over 2000 synthetic frames: recall per size bin within ±0.05 of `recall_by_size`; mean false positives per frame within ±0.05; same seed gives the same detections.
     - False-positive boxes lie inside the image and avoid GT boxes (IoU < 0.1).
-- [ ] **E1.4 Fake model server.**
+  - Tests pass as listed (recall 0.15 / 0.55 / 0.875 for 10 / 60 / 250 px within ±0.05 over 2000 frames, without jitter, so they measure recall and not localisation; false positives 0.5 per frame ±0.05, inside the image, IoU < 0.1 with GT, on the stencil when there is one). Randomness is seeded per (seed, frame_id), so frame order and resends don't change the result. Found and fixed: jitter could shrink a tiny box below 1 px and silently lose a detection; boxes now keep at least 1 px around their centre (test on a 4 px box; mean edge shift matches N(0, 3)).
+- [x] **E1.4 Fake model server.**
   - `uv run -m fake_detector --port 8710 --profile dev_mac`. The sim's ground truth is not available to a standalone server, so it serves the `fake` backend on what it can see from the image: it finds lesion-coloured blobs with a colour threshold on the PNG. This is a stand-in for a model, not a good one.
   - `--latency-ms` and `--fail-rate` simulate a slow or flaky model.
   - Test: start it on a free port in a thread, call both endpoints, check the JSON against the contract.
-- [ ] **E1.5 HTTP client.**
+  - `uv run -m fake_detector [--host] [--port 8710] [--latency-ms] [--fail-rate] [--seed]` (no `--profile`: it needs nothing from one). The colour finder is `fake_detector/blobs.py`: brown pixels (hue 15–55 deg, saturation >= 0.4, value 0.06–0.42) in 4-connected blobs of 20–20000 px. Tuned on 140 frames of a scan-seed season (185 GT lesions of 20+ px): recall 0.64, about 10 false positives a frame (shaded fruit, yellowed leaves), 10 ms a frame. A stand-in for testing the path, as planned. Found and fixed: a missing header crashed the handler instead of answering 400.
+- [x] **E1.5 HTTP client.**
   - `HttpDetector` posts the frame with `urllib` and validates the response.
   - Review focus 1: a timeout, a 5xx or invalid JSON gives `DetectResult(error=...)`.
   - Review focus 2: boxes are clipped to the image; a box with `x_min > x_max`, a NaN or a score outside 0..1 is dropped and counted in the result.
   - Tests against the E1.4 server, including `--fail-rate 1`, a 3 s latency with a 2 s timeout, and malformed JSON from a stub handler.
-- [ ] **E1.6 Check and commit.** `uv run pytest -q` passes; the fake server answers `curl` with the documented JSON. Commit.
+  - `HttpDetector` (stdlib `urllib`, PNG at compress level 1). Tests: real answer from the fake server; refused connection, wrong `api_version` (`DetectorUnavailable` from `info()`); 503, a 0.2 s timeout against an 800 ms server, non-JSON, missing fields, wrong `frame_id` (errors in `DetectResult`, never exceptions); 9 bad boxes (clipped, dropped and counted, below-threshold not counted, other labels kept). The `max_errors` stop is the policy's job (E2).
+- [x] **E1.6 Check and commit.** `uv run pytest -q` passes; the fake server answers `curl` with the documented JSON. Commit.
+  - 246 Python tests pass (34 new), the new ones 3 times in a row. `curl` against `uv run -m fake_detector` gives the documented JSON and a 400 for a non-PNG body. The client over 56 real frames: no errors, 10.4 detections a frame, latency p50 17 ms, p95 18 ms.
 
 ## Task E2: spray from detections
 

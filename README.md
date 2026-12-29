@@ -71,6 +71,13 @@ Stop either process with Ctrl+C; the run database is closed cleanly.
 
 The oracle simulates the disease with `world_model` by default. `--replay` plays the fixed `config/lesion_schedule.json` instead, and `--no-spray` records a baseline run. `--disease-settings config/disease_settings_scan.yaml` starts the season on four plant-2 leaflets the robot's one-plant scan route sees (with the random seeds of `disease_settings.yaml`, most lesions start where the scan never looks).
 
+Detectors (profile section `detector`): `oracle` gives the ground-truth boxes, `fake` degrades them like a real model (recall by lesion size, false positives, box jitter, scores), and `http` asks a model server that implements [docs/detector-api.md](docs/detector-api.md), the contract for the team's model. A stand-in server finds lesions by colour, for testing the connection (its accuracy means nothing):
+
+```bash
+cd greenhouse-edge && uv run -m fake_detector --port 8710    # --latency-ms / --fail-rate make it slow or flaky
+curl localhost:8710/v1/info
+```
+
 Headless seasons (no Unreal, about 0.1 s each) and the comparison:
 
 ```bash

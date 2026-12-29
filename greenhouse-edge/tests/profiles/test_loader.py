@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from profiles import EDGE_ROOT, bind_endpoint, load_profile
+from profiles import EDGE_ROOT, DetectorSettings, FakeDetectorSettings, bind_endpoint, load_detector_settings, load_profile
 
 
 def test_load_dev_mac():
@@ -21,6 +21,32 @@ def test_load_dev_mac():
     assert p.data.detector_onnx == EDGE_ROOT / "models" / "dfine_n_640.onnx"
     assert p.data.leaflets_dir == EDGE_ROOT / "data" / "leaflets"
     assert p.logs_dir == EDGE_ROOT / "runs" / "dev_mac"
+
+
+def test_dev_mac_detector_section():
+    d = load_profile("dev_mac").detector
+    assert (d.backend, d.url, d.timeout_s, d.score_threshold, d.max_errors, d.min_size_px) == (
+        "oracle", "http://localhost:8710", 2.0, 0.25, 10, 20
+    )
+    assert d.fake == FakeDetectorSettings()  # the profile spells out the defaults
+
+
+def test_profile_without_detector_section_keeps_old_behaviour(tmp_path: Path):
+    profiles = tmp_path / "config" / "profiles"
+    profiles.mkdir(parents=True)
+    data = yaml.safe_load((EDGE_ROOT / "config/profiles/dev_mac.yaml").read_text())
+    del data["detector"]
+    (profiles / "old.yaml").write_text(yaml.safe_dump(data))
+    d = load_profile("old", root=tmp_path).detector
+    assert d == DetectorSettings(min_size_px=20)  # min_size_px from oracle.min_size_px
+
+
+def test_detector_section_overrides():
+    d = load_detector_settings({"backend": "fake", "fake": {"recall_by_size": [[0, 0.5]], "false_positives_per_frame": 0}})
+    assert d.backend == "fake" and d.fake.recall_by_size == ((0.0, 0.5),) and d.fake.false_positives_per_frame == 0.0
+    assert d.fake.box_jitter_px == FakeDetectorSettings().box_jitter_px
+    with pytest.raises(ValueError, match="backend"):
+        load_detector_settings({"backend": "onnx_cpu"})
 
 
 def test_missing_profile_raises(tmp_path: Path):

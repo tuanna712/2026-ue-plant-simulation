@@ -17,7 +17,7 @@
 - Add one line to the **Progress log** per working session or finished task: date, task, what happened, anything surprising.
 - If a step changes (a decision turns out wrong), edit the step and say why in the log. Do not delete history.
 
-**Current step:** Phase E, task E1 (see `261229-1303-model-api-evaluation-app-plan.md`). Phase B is done except B4 and B5.8. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
+**Current step:** Phase E, task E2 (E1 done except the model owner's review of the API contract; see `261229-1303-model-api-evaluation-app-plan.md`). Phase B is done except B4 and B5.8. B5.8 waits for a teammate on Windows/Linux. B4 waits for the D-FINE-N weights and PlantSeg (B4.1).
 
 ## Progress log
 

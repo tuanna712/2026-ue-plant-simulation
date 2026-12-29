@@ -13,11 +13,20 @@ camera:
   fps: 30            # nominal; lockstep ignores wall time
   depth_noise: true
   rgb_noise: true    # sensor noise + lens softness (ASimCameraRig.RgbNoise; start the sim with -NoRgbNoise to match false)
-detector:
-  backend: oracle    # oracle | onnx_cpu | onnx_remote | tensorrt
-  model: models/dfine_n_640.onnx
-  tiles: 2
+detector:                # docs/detector-api.md; the oracle policy still reads oracle.* until E2
+  backend: oracle        # oracle (ground truth) | fake (ground truth degraded like a model) | http (a model server)
+  url: http://localhost:8710   # http: base URL of the model server (uv run -m fake_detector for a stand-in)
+  timeout_s: 2.0
   score_threshold: 0.25
+  max_errors: 10         # consecutive failed requests before the run stops
+  min_size_px: 20        # oracle and fake: GT lesions with fewer visible pixels are never detected
+  fake:                  # a "typical" model; tune per experiment
+    recall_by_size: [[0, 0.0], [20, 0.3], [100, 0.8], [400, 0.95]]   # [visible px, recall], interpolated
+    false_positives_per_frame: 0.2
+    box_jitter_px: 3.0
+    score_mean_tp: 0.75
+    score_mean_fp: 0.4
+    score_sd: 0.12
 oracle:
   box_jitter_px: 0.0     # std dev of noise added to GT boxes
   dropout: 0.0           # fraction of GT lesions dropped
