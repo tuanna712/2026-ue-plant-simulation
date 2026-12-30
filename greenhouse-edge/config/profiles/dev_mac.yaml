@@ -1,0 +1,52 @@
+# Dev mode on a Mac: Unreal native, edge app native (oracle phase).
+# Later the Docker edge app uses host.docker.internal instead of localhost.
+profile: dev_mac
+link:
+  sim_to_edge_endpoint: tcp://localhost:5555   # Unreal binds PUSH, edge connects PULL
+  edge_to_sim_endpoint: tcp://localhost:5556   # Unreal binds PULL, edge connects PUSH
+  clock: lockstep
+  ack_timeout_s: 5.0                           # Unreal logs and resends after this
+camera:
+  rgb_hfov_deg: 69
+  rgb_vfov_deg: 42
+  depth_size: [848, 480]
+  fps: 30            # nominal; lockstep ignores wall time
+  depth_noise: true
+  rgb_noise: true    # sensor noise + lens softness (ASimCameraRig.RgbNoise; start the sim with -NoRgbNoise to match false)
+detector:                # docs/detector-api.md; the oracle policy still reads oracle.* until E2
+  backend: oracle        # oracle (ground truth) | fake (ground truth degraded like a model) | http (a model server)
+  url: http://localhost:8710   # http: base URL of the model server (uv run -m fake_detector for a stand-in)
+  timeout_s: 2.0
+  score_threshold: 0.25
+  max_errors: 10         # consecutive failed requests before the run stops
+  min_size_px: 20        # oracle and fake: GT lesions with fewer visible pixels are never detected
+  fake:                  # a "typical" model; tune per experiment
+    recall_by_size: [[0, 0.0], [20, 0.3], [100, 0.8], [400, 0.95]]   # [visible px, recall], interpolated
+    false_positives_per_frame: 0.2
+    box_jitter_px: 3.0
+    score_mean_tp: 0.75
+    score_mean_fp: 0.4
+    score_sd: 0.12
+oracle:
+  box_jitter_px: 0.0     # std dev of noise added to GT boxes
+  dropout: 0.0           # fraction of GT lesions dropped
+  spray_duration_s: 0.4
+  spray_standoff_m: 0.15 # nozzle distance in front of the lesion
+  frames_per_day: 20     # oracle moves to the next sim day after this many frames
+  min_size_px: 20        # GT lesions with fewer visible pixels are not detected (glimpses between leaves cannot be aimed at)
+  seed: 0
+season:
+  days: 30
+  seeds: [0, 1, 2, 3, 4]
+data:                    # git-ignored, relative to greenhouse-edge/
+  plantseg_dir: data/plantseg
+  lesion_stamps_dir: data/lesion_stamps
+  leaflets_dir: data/leaflets           # generated leaflet textures + leaflets.json (tools/make_leaflet_textures.py)
+  detector_onnx: models/dfine_n_640.onnx
+scene:
+  plants: 5
+  seed: 0            # per-run scene variation; start the sim with -SceneSeed=N to match (0 = level as built)
+lesion_schedule: config/lesion_schedule.json   # fixed replay (--replay)
+disease_settings: config/disease_settings.yaml
+leaf_registry: config/leaf_ids.json
+logs_dir: runs/dev_mac/

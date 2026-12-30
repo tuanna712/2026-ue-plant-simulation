@@ -1,2 +1,3 @@
-
 - All the plans must be stored in .claude/plan, starting with yymmdd-hhmm-...
+- When developing (creating, moving or renaming any file or folder, or adding assets, classes, modules, tests, configs or scripts), use the `project-structure` skill in `.claude/skills/project-structure/` to keep the folder structure and file names consistent.
+- For implemenation, always mark the finished tasks after finished the code and tested it

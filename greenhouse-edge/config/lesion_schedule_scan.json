@@ -1,0 +1,164 @@
+{
+  "description": "Lesions the robot's scan route sees (B6.5): one on the best-seen leaflet of plant 2 at each scan stop (GreenhouseSim.Camera.RobotScanView logs them). Replay with `uv run -m oracle_edge --schedule config/lesion_schedule_scan.json`. Same form as lesion_schedule.json; leaf ids match config/leaf_ids.json.",
+  "days": [
+    {
+      "sim_day": 0,
+      "lesions": [
+        {
+          "lesion_id": 4,
+          "plant_id": 2,
+          "leaf_id": 893,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 3.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 5,
+          "plant_id": 2,
+          "leaf_id": 926,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 3.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 6,
+          "plant_id": 2,
+          "leaf_id": 999,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 3.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 7,
+          "plant_id": 2,
+          "leaf_id": 1050,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 3.0,
+          "stage": "active",
+          "sprayed": false
+        }
+      ]
+    },
+    {
+      "sim_day": 1,
+      "lesions": [
+        {
+          "lesion_id": 4,
+          "plant_id": 2,
+          "leaf_id": 893,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 4.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 5,
+          "plant_id": 2,
+          "leaf_id": 926,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 4.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 6,
+          "plant_id": 2,
+          "leaf_id": 999,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 4.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 7,
+          "plant_id": 2,
+          "leaf_id": 1050,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 4.0,
+          "stage": "active",
+          "sprayed": false
+        }
+      ]
+    },
+    {
+      "sim_day": 2,
+      "lesions": [
+        {
+          "lesion_id": 4,
+          "plant_id": 2,
+          "leaf_id": 893,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 5.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 5,
+          "plant_id": 2,
+          "leaf_id": 926,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 5.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 6,
+          "plant_id": 2,
+          "leaf_id": 999,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 5.0,
+          "stage": "active",
+          "sprayed": false
+        },
+        {
+          "lesion_id": 7,
+          "plant_id": 2,
+          "leaf_id": 1050,
+          "uv": [
+            0.5,
+            0.5
+          ],
+          "radius_mm": 5.0,
+          "stage": "active",
+          "sprayed": false
+        }
+      ]
+    }
+  ]
+}

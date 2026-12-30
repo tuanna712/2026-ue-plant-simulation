@@ -1,0 +1,19 @@
+# Disease model settings for world_model (sim-first plan, section 6.3).
+# PLACEHOLDER VALUES: chosen to make the simulation plausible, not taken from the
+# build plan or the literature. Replace them before any run that goes in the report.
+# Change values here, not in code.
+
+r_s_mm_per_day: 0.5          # r_s: radial growth of an active lesion
+spread_distance_mm: 30       # d: max distance of a new infection from its parent (same leaf)
+latent_days: 4               # L: days from infection to active (visible)
+r_spray_mm: 25               # r_spray: spray footprint radius on the leaf
+infection_prob_per_day: 0.15 # P: chance per day that an active lesion starts a new one
+spray_efficacy: 0.9          # chance a hit lesion becomes controlled
+protection_days: 7           # sprayed area is protected from new infections this long
+max_radius_mm: 8             # an active lesion stops growing at this radius
+initial_radius_mm: 1.0       # radius when a lesion becomes active (and of seed lesions)
+neighbour_spread_share: 0.3  # share of new infections that land on a neighbouring leaf
+leaf_death_severity: 0.5     # leaf counts as dead above this diseased fraction
+seeds:
+  per_plant: 2               # active lesions placed on random leaves of each plant
+  day: 0                     # sim day the season starts

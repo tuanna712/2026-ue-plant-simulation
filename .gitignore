@@ -67,9 +67,9 @@ vcpkg_installed/
 Testing/
 .cache/
 
-# Agent-based files
+# Agent-based files (.claude/ plans, docs and skills are shared; personal settings are not)
 *.agent
-.claude/*
+.claude/settings.local.json
 
 # Python bytecode & native extensions
 __pycache__/
@@ -113,3 +113,36 @@ htmlcov/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Unreal Engine (generated per machine)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.xcworkspace
+*.xcodeproj
+*.VC.db
+*.opendb
+
+# Unreal per-user content folders
+greenhouse-sim/Content/Developers/
+
+# Edge app outputs
+greenhouse-edge/runs/
+greenhouse-edge/models/
+greenhouse-edge/data/*
+# Reference photos for the sim-vs-real comparison are small and fixed: shared (Git LFS)
+!greenhouse-edge/data/reference/
+
+# macOS / Windows / editors
+.DS_Store
+Thumbs.db
+.idea/
+
+# --- Re-include (must stay at the end) ---
+# Prebuilt third-party libraries for every platform (e.g. libzmq for SimBridge)
+!**/Source/ThirdParty/**/lib/**
+# Unreal platform build resources (icons, plists, entitlements), hidden by the [Bb]uild/ rule above
+!greenhouse-sim/Build/

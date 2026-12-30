@@ -1,0 +1,21 @@
+# Disease model settings for the B7 plumbing check: same values as disease_settings.yaml,
+# but the season starts on four plant-2 leaflets the robot's one-plant scan route sees
+# (the leaves of lesion_schedule_scan.json). With random seeds most lesions start on
+# plants or leaf sides the scan never reaches. Keep the other values in step with
+# disease_settings.yaml (tests/world_model/test_model.py checks it).
+
+r_s_mm_per_day: 0.5          # r_s: radial growth of an active lesion
+spread_distance_mm: 30       # d: max distance of a new infection from its parent (same leaf)
+latent_days: 4               # L: days from infection to active (visible)
+r_spray_mm: 25               # r_spray: spray footprint radius on the leaf
+infection_prob_per_day: 0.15 # P: chance per day that an active lesion starts a new one
+spray_efficacy: 0.9          # chance a hit lesion becomes controlled
+protection_days: 7           # sprayed area is protected from new infections this long
+max_radius_mm: 8             # an active lesion stops growing at this radius
+initial_radius_mm: 1.0       # radius when a lesion becomes active (and of seed lesions)
+neighbour_spread_share: 0.3  # share of new infections that land on a neighbouring leaf
+leaf_death_severity: 0.5     # leaf counts as dead above this diseased fraction
+seeds:
+  per_plant: 2               # active lesions placed on random leaves of each plant
+  day: 0                     # sim day the season starts
+  leaves: [893, 926, 999, 1050]  # one seed lesion on each (replaces per_plant)
