@@ -35,7 +35,7 @@ Everyone uses the same engine version, 5.9.0. Turn off engine auto-updates in th
 git lfs install                      # once per machine
 git clone -b sim-first https://github.com/tuanna712/2026-ue-plant-simulation.git
 cd 2026-ue-plant-simulation
-git lfs pull                         # Unreal assets, textures and libraries (about 30 MB)
+git lfs pull                         # Unreal assets, textures and libraries (the whole clone is about 50 MB)
 ```
 
 The repository is private: ask Tuan for access. Work happens on the `sim-first` branch for now.
