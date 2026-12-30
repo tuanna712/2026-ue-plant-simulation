@@ -217,7 +217,7 @@ namespace
 	UStaticMeshComponent* AddPart(ATomatoPlant* Plant, const FString& Name, UStaticMesh* Mesh, UMaterialInterface* Material,
 		const FVector& Location, const FQuat& Rotation, const FVector& Scale)
 	{
-		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Plant, *Name);
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Plant, *Name, RF_Transient);
 		Part->CreationMethod = EComponentCreationMethod::UserConstructionScript;
 		Part->SetMobility(EComponentMobility::Movable);
 		Part->SetupAttachment(Plant->Root);
@@ -244,11 +244,6 @@ ATomatoPlant::ATomatoPlant()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 
-	Stem = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Stem"));
-	Stem->SetupAttachment(Root);
-	Stem->bUseComplexAsSimpleCollision = true;
-	Stem->SetCollisionProfileName(TEXT("BlockAll"));
-
 	Identity = CreateDefaultSubobject<UPlantIdentityComponent>(TEXT("Identity"));
 }
 
@@ -272,6 +267,28 @@ void ATomatoPlant::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	RebuildPlant();
+}
+
+void ATomatoPlant::PostLoad()
+{
+	Super::PostLoad();
+	bRebuildOnRegister = !IsTemplate();
+}
+
+void ATomatoPlant::PostDuplicate(bool bDuplicateForPIE)
+{
+	Super::PostDuplicate(bDuplicateForPIE);
+	bRebuildOnRegister = !IsTemplate();
+}
+
+void ATomatoPlant::PostRegisterAllComponents()
+{
+	Super::PostRegisterAllComponents();
+	if (bRebuildOnRegister && GetWorld())
+	{
+		bRebuildOnRegister = false;
+		RebuildPlant();
+	}
 }
 
 void ATomatoPlant::ClearParts()
@@ -298,6 +315,8 @@ void ATomatoPlant::ClearParts()
 	Parts.Reset();
 	Retire(Canopy);
 	Canopy = nullptr;
+	Retire(Stem);
+	Stem = nullptr;
 	Placements.Reset();
 	MeshCache.Reset();
 	NumLeaves = 0;
@@ -505,7 +524,7 @@ void ATomatoPlant::RebuildPlant()
 		BackColors.Init(FColor::Black, Mesh->Vertices.Num());
 
 		const FString Name = FString::Printf(TEXT("Plant%02d_Leaflet%03d"), PlantId, Index);
-		UProceduralMeshComponent* Leaflet = NewObject<UProceduralMeshComponent>(this, *Name);
+		UProceduralMeshComponent* Leaflet = NewObject<UProceduralMeshComponent>(this, *Name, RF_Transient);
 		Leaflet->CreationMethod = EComponentCreationMethod::UserConstructionScript;
 		Leaflet->SetupAttachment(Root);
 		Leaflet->bUseComplexAsSimpleCollision = true;
@@ -662,7 +681,11 @@ void ATomatoPlant::RebuildPlant()
 		UE_LOG(LogTomatoPlant, Error, TEXT("Plant %d: more than %d leaflets; the rest are left out (leaf ids would overlap the next plant's)"), PlantId, MaxLeaflets);
 	}
 
-	Stem->ClearAllMeshSections();
+	Stem = NewObject<UProceduralMeshComponent>(this, *FString::Printf(TEXT("Plant%02d_Stem"), PlantId), RF_Transient);
+	Stem->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+	Stem->SetupAttachment(Root);
+	Stem->bUseComplexAsSimpleCollision = true;
+	Stem->SetCollisionProfileName(TEXT("BlockAll"));
 	Stem->CreateMeshSection(0, Wood.Vertices, Wood.Triangles, Wood.Normals, Wood.UVs, {}, {}, true);
 	Stem->SetMaterial(0, StemMaterial);
 	Stem->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
@@ -670,10 +693,11 @@ void ATomatoPlant::RebuildPlant()
 	{
 		BlockVisibilityOnly(Stem);
 	}
+	Stem->RegisterComponent();
 
 	if (bBackground)
 	{
-		Canopy = NewObject<UProceduralMeshComponent>(this, *FString::Printf(TEXT("Plant%02d_Canopy"), PlantId));
+		Canopy = NewObject<UProceduralMeshComponent>(this, *FString::Printf(TEXT("Plant%02d_Canopy"), PlantId), RF_Transient);
 		Canopy->CreationMethod = EComponentCreationMethod::UserConstructionScript;
 		Canopy->SetupAttachment(Root);
 		Canopy->bUseComplexAsSimpleCollision = true;

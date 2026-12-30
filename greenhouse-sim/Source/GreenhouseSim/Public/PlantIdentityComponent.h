@@ -46,7 +46,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant", meta = (ClampMin = "0"))
 	int32 PlantId = 0;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Plant")
+	/** Filled by ATomatoPlant::RebuildPlant; not saved (the leaflets are rebuilt on load). */
+	UPROPERTY(VisibleAnywhere, Transient, BlueprintReadOnly, Category = "Plant")
 	TArray<FLeafletInfo> Leaflets;
 
 	/** Assigns ids in array order and turns on Custom Depth with the id's low byte as stencil. Ids outside 1..MaxLeafId get stencil 0 and an error. */

@@ -20,6 +20,7 @@ Exits non-zero (in the commandlet) if a check fails.
 """
 
 import math
+import os
 
 import unreal
 
@@ -43,6 +44,9 @@ WALL_FILL_LUX = 1.5
 SUN_SOURCE_ANGLE_DEG = 3.0  # diffusing glass scatters the sun: soft shadows (a clear sky gives about 0.5)
 FLOOR_BOUNCE_LUX = 2.5  # about 40 % of the sun: light floor cover (raised from 2.0 for the denser B1b.5 canopy)
 CAMERA_POSE_CM = (0.0, -85.0, 70.0)  # D435 rig: in the aisle beside the middle plant, looking across the row (+Y)
+# The level saves the plants' settings, not their generated geometry (rebuilt on load). It was 2.6 GB when the
+# geometry was saved; GitHub refuses Git LFS files over 2 GB.
+MAX_LEVEL_MB = 100
 # Background plants (no leaf ids): x positions per row y. The id row continues past the 5 plants with ids.
 BACKGROUND_FIRST_ID = 1000
 ROW_X_CM = [x * PLANT_SPACING_CM for x in range(-8, 9)]  # -400 .. 400
@@ -362,6 +366,12 @@ def main():
     if not unreal.EditorLoadingAndSavingUtils.save_map(world, LEVEL):
         fail(f"could not save {LEVEL}")
     log(f"saved {LEVEL}")
+    path = unreal.Paths.convert_relative_path_to_full(
+        os.path.join(unreal.Paths.project_content_dir(), "GreenhouseSim/Maps/L_GreenhouseRow.umap"))
+    size_mb = os.path.getsize(path) / 1e6
+    if size_mb > MAX_LEVEL_MB:
+        fail(f"{LEVEL} is {size_mb:.0f} MB (limit {MAX_LEVEL_MB}): generated geometry is being saved again")
+    log(f"{LEVEL}: {size_mb:.1f} MB")
 
 
 main()

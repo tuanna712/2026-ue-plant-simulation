@@ -74,6 +74,9 @@ public:
 	ATomatoPlant();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void PostLoad() override;
+	virtual void PostDuplicate(bool bDuplicateForPIE) override;
+	virtual void PostRegisterAllComponents() override;
 
 	/** Empty = UPlantConfig class defaults. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plant")
@@ -82,22 +85,24 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Plant")
 	TObjectPtr<USceneComponent> Root;
 
-	/** Stem, rachises and leaflet stalks (tubes). Blocks traces; not a leaflet, so it has no LeafId. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Plant")
+	/** Stem, rachises and leaflet stalks (tubes). Blocks traces; not a leaflet, so it has no LeafId.
+	 * Like every generated component (Leaflets, Parts, Canopy) it is transient: the level saves only the plant's
+	 * settings and the geometry is rebuilt on load (saved geometry made L_GreenhouseRow 2.6 GB). */
+	UPROPERTY(VisibleInstanceOnly, Transient, BlueprintReadOnly, Category = "Plant")
 	TObjectPtr<UProceduralMeshComponent> Stem;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Plant")
 	TObjectPtr<UPlantIdentityComponent> Identity;
 
-	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Plant")
+	UPROPERTY(VisibleInstanceOnly, Transient, BlueprintReadOnly, Category = "Plant")
 	TArray<TObjectPtr<UProceduralMeshComponent>> Leaflets;
 
 	/** Fruits and the support string. */
-	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Plant")
+	UPROPERTY(VisibleInstanceOnly, Transient, BlueprintReadOnly, Category = "Plant")
 	TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 
 	/** One per leaflet, in the order of Leaflets. */
-	UPROPERTY()
+	UPROPERTY(Transient)
 	TArray<FLeafletPlacement> Placements;
 
 	/** Background plant (greenhouse surroundings, B1b.8): no leaf ids, no custom depth, not in the leaf registry or
@@ -107,7 +112,7 @@ public:
 	bool bBackground = false;
 
 	/** All leaflets of a background plant. Null on an id plant. */
-	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Plant")
+	UPROPERTY(VisibleInstanceOnly, Transient, BlueprintReadOnly, Category = "Plant")
 	TObjectPtr<UProceduralMeshComponent> Canopy;
 
 	/** Per-run variation (AGreenhouseScene): rachis droop is scaled by DroopScale; ShadeOffset is added to every
@@ -188,6 +193,10 @@ public:
 private:
 	void ClearParts();
 	void ShadeLeaflet(UPrimitiveComponent* Leaflet, const FLeafletPlacement& Placement) const;
+
+	/** Set by PostLoad and PostDuplicate: the generated components were not saved (or copied), so the next
+	 * PostRegisterAllComponents rebuilds them. A spawned plant is built by OnConstruction instead. */
+	bool bRebuildOnRegister = false;
 
 	/** Leaflet meshes, rebuilt from Placements on demand (not saved). */
 	mutable TArray<TSharedPtr<FLeafletMeshData>> MeshCache;

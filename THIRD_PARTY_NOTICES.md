@@ -35,3 +35,10 @@ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## libzmq
+
+`greenhouse-sim/Plugins/SimBridge/Source/ThirdParty/zmq/` holds [libzmq](https://github.com/zeromq/libzmq) 4.3.5
+(the ZeroMQ authors): its `zmq.h` and static libraries built from the unmodified release by `build_mac.sh`,
+`build_windows.ps1` and `build_linux.sh`. Licence: Mozilla Public License 2.0, full text in `LICENSE` in that folder.
+Source: https://github.com/zeromq/libzmq/releases/tag/v4.3.5

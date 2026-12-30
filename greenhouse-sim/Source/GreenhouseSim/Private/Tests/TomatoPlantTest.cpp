@@ -16,6 +16,51 @@ namespace
 	constexpr int32 LeafIdStride = UPlantIdentityComponent::MaxLeafletsPerPlant;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTomatoPlantGeometryNotSavedTest, "GreenhouseSim.Plants.GeometryNotSaved", TestFlags)
+bool FTomatoPlantGeometryNotSavedTest::RunTest(const FString& Parameters)
+{
+	// The level saves only the plant's settings: every generated component is transient, and a plant that was
+	// loaded (or duplicated, as for Play) rebuilds them when its components are registered.
+	FTestWorld TestWorld;
+	ATomatoPlant* Plant = TestWorld.SpawnPlant(2);
+	TestTrue(TEXT("stem transient"), Plant->Stem && Plant->Stem->HasAnyFlags(RF_Transient));
+	for (const UProceduralMeshComponent* Leaflet : Plant->Leaflets)
+	{
+		if (!Leaflet->HasAnyFlags(RF_Transient))
+		{
+			AddError(TEXT("a leaflet is not transient"));
+			break;
+		}
+	}
+	for (const UStaticMeshComponent* Part : Plant->Parts)
+	{
+		TestTrue(TEXT("fruit or string transient"), Part->HasAnyFlags(RF_Transient));
+	}
+	const TArray<FLeafletInfo> Before = Plant->Identity->Leaflets;
+	const UProceduralMeshComponent* OldStem = Plant->Stem;
+
+	Plant->PostDuplicate(false);
+	Plant->UnregisterAllComponents();
+	Plant->RegisterAllComponents();
+	TestTrue(TEXT("rebuilt on register: new stem"), Plant->Stem && Plant->Stem != OldStem && Plant->Stem->IsRegistered());
+	TestEqual(TEXT("same leaflet count"), Plant->Identity->Leaflets.Num(), Before.Num());
+	for (int32 Index = 0; Index < FMath::Min(Before.Num(), Plant->Identity->Leaflets.Num()); ++Index)
+	{
+		if (Plant->Identity->Leaflets[Index].LeafId != Before[Index].LeafId || !Plant->Identity->Leaflets[Index].Component->IsRegistered())
+		{
+			AddError(FString::Printf(TEXT("leaflet %d: id or registration differs after the rebuild"), Index));
+			break;
+		}
+	}
+
+	// A plain re-register (no load) keeps the components.
+	const UProceduralMeshComponent* Stem = Plant->Stem;
+	Plant->UnregisterAllComponents();
+	Plant->RegisterAllComponents();
+	TestTrue(TEXT("no rebuild without a load"), Plant->Stem == Stem);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTomatoPlantLeafIdsTest, "GreenhouseSim.Plants.LeafIdsAndStencil", TestFlags)
 bool FTomatoPlantLeafIdsTest::RunTest(const FString& Parameters)
 {
